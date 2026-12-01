@@ -22,6 +22,7 @@ class DocumentRecord(BaseModel):
     year: int | None = Field(default=None, description="Publication year.")
     journal: str | None = Field(default=None, description="Journal or source venue.")
     source: str = Field(default="jsonl", description="Source format tag (pubmed_xml, europepmc_xml, markdown, jsonl).")
+    domain: str | None = Field(default=None, description="Optional biomedical domain label.")
 
 
 class DocumentChunk(BaseModel):
@@ -40,19 +41,26 @@ class DocumentChunk(BaseModel):
 
 
 class RetrievedPassage(BaseModel):
-    """Retrieved passage with rank, final score, and per-channel attribution scores."""
+    """Retrieved passage with rank, final score, and per-channel rank/attribution scores."""
 
     chunk: DocumentChunk
     score: float = Field(..., description="Final ranking score for the selected retrieval mode.")
     rank: int = Field(..., ge=1, description="1-based rank in returned results.")
     channel_scores: dict[str, float] = Field(
         default_factory=dict,
-        description="Scores from individual stages (bm25, dense, rrf, rerank).",
+        description="Scores from individual stages (bm25, dense, rrf, maxsim, rerank).",
     )
+    bm25_rank: int | None = Field(default=None, description="1-based rank in BM25 channel.")
+    dense_rank: int | None = Field(default=None, description="1-based rank in dense neural channel.")
+    rrf_score: float | None = Field(default=None, description="Weighted Reciprocal Rank Fusion score.")
+    rerank_rank: int | None = Field(default=None, description="1-based rank after neural reranking.")
+    delta_rank: int | None = Field(default=None, description="Rank change from pre-rerank baseline to rerank (+ promoted).")
+    maxsim_score: float | None = Field(default=None, description="ColBERT-style token MaxSim alignment score.")
+    matched_tokens: list[str] = Field(default_factory=list, description="Top token alignments from MaxSim.")
 
 
 class CitedClaim(BaseModel):
-    """Sentence-level claim audit produced by the citation entailment verifier."""
+    """Sentence-level claim audit produced by the neural NLI & citation entailment verifier."""
 
     sentence: str
     citation_ids: list[str] = Field(default_factory=list)
@@ -61,18 +69,37 @@ class CitedClaim(BaseModel):
     matched_identifiers: list[str] = Field(default_factory=list)
     missing_identifiers: list[str] = Field(default_factory=list)
     reason: str = Field(default="")
+    nli_entailment: float = Field(default=0.0, ge=0.0, le=1.0)
+    nli_neutral: float = Field(default=0.0, ge=0.0, le=1.0)
+    nli_contradiction: float = Field(default=0.0, ge=0.0, le=1.0)
+    nli_label: str = Field(default="unknown")
+
+
+class ContradictionPair(BaseModel):
+    """Detected inter-study contradiction between two distinct PubMed studies."""
+
+    pmid_a: str
+    pmid_b: str
+    chunk_id_a: str
+    chunk_id_b: str
+    claim_a: str
+    claim_b: str
+    contradiction_score: float = Field(..., ge=0.0, le=1.0)
+    summary: str = Field(default="")
 
 
 class VerificationVerdict(BaseModel):
-    """Document-level verification summary and deterministic abstention decision."""
+    """Document-level verification summary, contradiction alerts, and conformal abstention decision."""
 
-    status: Literal["GROUNDED", "PARTIALLY_SUPPORTED", "INSUFFICIENT_EVIDENCE"]
+    status: Literal["GROUNDED", "PARTIALLY_SUPPORTED", "CONFLICTING_EVIDENCE", "INSUFFICIENT_EVIDENCE"]
     abstained: bool
     abstention_reason: str | None = None
     claim_verdicts: list[CitedClaim] = Field(default_factory=list)
     citation_precision: float = Field(..., ge=0.0, le=1.0)
     hallucination_rate: float = Field(..., ge=0.0, le=1.0)
     top_passage_confidence: float = Field(..., ge=0.0)
+    contradictions: list[ContradictionPair] = Field(default_factory=list)
+    nli_backend: str = Field(default="lexical")
 
 
 class GroundedAnswer(BaseModel):
@@ -80,13 +107,14 @@ class GroundedAnswer(BaseModel):
 
     query: str
     answer: str
-    status: Literal["GROUNDED", "PARTIALLY_SUPPORTED", "INSUFFICIENT_EVIDENCE"]
+    status: Literal["GROUNDED", "PARTIALLY_SUPPORTED", "CONFLICTING_EVIDENCE", "INSUFFICIENT_EVIDENCE"]
     abstained: bool
     citations: list[str] = Field(default_factory=list)
     retrieved_passages: list[RetrievedPassage] = Field(default_factory=list)
     verification: VerificationVerdict
     mode: str = Field(default="hybrid_rerank")
     latency_ms: float = Field(default=0.0, ge=0.0)
+    contradictions: list[ContradictionPair] = Field(default_factory=list)
 
 
 class BenchmarkExample(BaseModel):
@@ -118,4 +146,5 @@ class EvalReport(BaseModel):
     abstention_precision: float
     abstention_recall: float
     mean_latency_ms: float
+    contradiction_detection_rate: float = 0.0
     per_category: dict[str, dict[str, float]] = Field(default_factory=dict)

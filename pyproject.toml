@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scirag"
-version = "1.0.0"
-description = "Hybrid Biomedical Retrieval-Augmented Generation with Interaction Reranking, Sentence-Level Citation Verification, and Deterministic Abstention"
+version = "2.0.0"
+description = "Neural Biomedical Hybrid RAG with PubMedBERT, ColBERT MaxSim, Cross-Encoder Reranking, DeBERTa NLI Verification, and Conformal Abstention"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

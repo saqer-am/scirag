@@ -264,8 +264,13 @@ def extract_bio_identifiers(text: str) -> list[str]:
                 seen_lower.add(low)
                 found.append((m.start(), val))
 
-    # Also capture standard all-caps gene/kinase/receptor acronyms (e.g., EGFR, BRAF, CDK2, ADRB2, DRY, NPxxY)
-    for m in re.finditer(r"\b(?:NPxxY|EGFR|BRAF|VEGFR|MTOR|PI3K|STAT3|STAT5|ABL1|ALK|ROS1|HER2|KRAS|NRAS|TP53|BRCA1|BRCA2|VKORC1|DRD2|HTR2A|MYH7)\b", text):
+    # Also capture standard all-caps gene/kinase/receptor/trial acronyms (e.g., EGFR, BRAF, CDK2, ADRB2, DRY, NPxxY)
+    for m in re.finditer(
+        r"\b(?:NPxxY|EGFR|BRAF|VEGFR|MTOR|PI3K|STAT3|STAT5|ABL1|ALK|ROS1|HER2|KRAS|NRAS|TP53|"
+        r"BRCA1|BRCA2|VKORC1|DRD2|HTR2A|MYH7|DPYD|MYBPC3|TNNI3|Kelch13|DRY|"
+        r"TAILOR-PCI|GALACTIC-HF|EXPLORER-HCM|SEQUOIA-HCM|VALOR-HCM)\b",
+        text,
+    ):
         val = m.group(0)
         low = val.lower()
         if low not in seen_lower:

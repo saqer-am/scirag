@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -398,8 +399,26 @@ def parse_jsonl(jsonl_text: str) -> list[DocumentRecord]:
 
 
 def ingest_file(path: str | Path) -> list[DocumentRecord]:
-    """Auto-detect file format (.xml, .md, .jsonl) and return parsed DocumentRecords."""
+    """Auto-detect file format (.xml, .md, .jsonl, .jsonl.gz, .json) and return parsed DocumentRecords."""
     file_path = Path(path)
+    name_lower = file_path.name.lower()
+
+    if name_lower.endswith(".gz"):
+        with gzip.open(file_path, "rt", encoding="utf-8") as fh:
+            content = fh.read()
+        inner_name = name_lower[:-3]
+        if inner_name.endswith(".jsonl"):
+            return parse_jsonl(content)
+        if inner_name.endswith(".xml"):
+            if "<PubmedArticle" in content:
+                return parse_pubmed_xml(content)
+            return parse_europepmc_xml(content)
+        if inner_name.endswith(".json"):
+            data = json.loads(content)
+            items = data if isinstance(data, list) else [data]
+            return [DocumentRecord(**item) for item in items]
+        raise ValueError(f"Unsupported compressed document format: {file_path.name}")
+
     content = file_path.read_text(encoding="utf-8")
     suffix = file_path.suffix.lower()
 
@@ -430,7 +449,10 @@ def ingest_corpus(
         p = Path(raw_path)
         if p.is_dir():
             for child in sorted(p.iterdir()):
-                if child.is_file() and child.suffix.lower() in {".xml", ".md", ".jsonl", ".json"}:
+                if child.is_file() and (
+                    child.suffix.lower() in {".xml", ".md", ".jsonl", ".json"}
+                    or child.name.lower().endswith((".jsonl.gz", ".xml.gz", ".json.gz"))
+                ):
                     docs.extend(ingest_file(child))
         else:
             docs.extend(ingest_file(p))
