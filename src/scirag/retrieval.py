@@ -457,7 +457,7 @@ class HybridRetriever:
         *,
         top_k: int = 5,
         mode: str = "hybrid_rerank",
-        candidate_pool: int = 25,
+        candidate_pool: int = 35,
     ) -> list[RetrievedPassage]:
         """Retrieve ranked passages using ``dense``, ``bm25``, ``hybrid``, or ``hybrid_rerank``."""
         if mode == "dense":

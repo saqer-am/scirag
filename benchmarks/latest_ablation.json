@@ -12,7 +12,7 @@
     "abstention_f1": 0.0,
     "abstention_precision": 0.0,
     "abstention_recall": 0.0,
-    "mean_latency_ms": 5.58,
+    "mean_latency_ms": 6.09,
     "per_category": {
       "direct": {
         "count": 15.0,
@@ -53,7 +53,7 @@
     "abstention_f1": 0.0,
     "abstention_precision": 0.0,
     "abstention_recall": 0.0,
-    "mean_latency_ms": 2.62,
+    "mean_latency_ms": 2.53,
     "per_category": {
       "direct": {
         "count": 15.0,
@@ -94,7 +94,7 @@
     "abstention_f1": 0.0,
     "abstention_precision": 0.0,
     "abstention_recall": 0.0,
-    "mean_latency_ms": 6.36,
+    "mean_latency_ms": 7.12,
     "per_category": {
       "direct": {
         "count": 15.0,
@@ -135,7 +135,7 @@
     "abstention_f1": 1.0,
     "abstention_precision": 1.0,
     "abstention_recall": 1.0,
-    "mean_latency_ms": 30.43,
+    "mean_latency_ms": 27.42,
     "per_category": {
       "direct": {
         "count": 15.0,

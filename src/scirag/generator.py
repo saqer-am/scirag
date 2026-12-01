@@ -30,8 +30,9 @@ def _split_sentences(text: str) -> list[str]:
 class ExtractiveGroundedSynthesizer:
     """Deterministic offline generator emitting concise claims strictly anchored to retrieved chunks."""
 
-    def __init__(self, max_claims: int = 3) -> None:
+    def __init__(self, max_claims: int = 3, min_relative_score: float = 0.72) -> None:
         self.max_claims = max_claims
+        self.min_relative_score = min_relative_score
 
     def generate(self, query: str, passages: Sequence[RetrievedPassage]) -> str:
         """Select the highest-scoring evidence sentences and format them with ``[PMID:xxxx#c_i]`` tags."""
@@ -45,7 +46,7 @@ class ExtractiveGroundedSynthesizer:
         seen_norms: list[set[str]] = []
 
         for rank_idx, passage in enumerate(passages[:5], start=1):
-            rank_bonus = 1.0 / (1.0 + 0.35 * (rank_idx - 1))
+            rank_bonus = 1.0 / (1.0 + 0.40 * (rank_idx - 1))
             for sent in _split_sentences(passage.chunk.text):
                 s_tokens = set(tokenize_biomedical(sent, include_subtokens=True, remove_stopwords=True))
                 if not s_tokens:
@@ -62,16 +63,19 @@ class ExtractiveGroundedSynthesizer:
             return f"{top.text.strip()} [{top.chunk_id}]"
 
         scored_sentences.sort(key=lambda item: item[0], reverse=True)
+        best_score = scored_sentences[0][0]
+        score_floor = best_score * self.min_relative_score
         selected_lines: list[str] = []
         used_cids: set[str] = set()
 
-        # First pass: prefer distinct chunks for multi-hop coverage, then allow same chunk if needed.
-        for _, sent, cid in scored_sentences:
+        # First pass: prefer distinct chunks above relative relevance floor for multi-hop coverage.
+        for sc, sent, cid in scored_sentences:
+            if selected_lines and sc < score_floor:
+                continue
             s_toks = set(tokenize_biomedical(sent, include_subtokens=False, remove_stopwords=True))
             if any(len(s_toks & prev) / max(1, len(s_toks | prev)) > 0.72 for prev in seen_norms):
                 continue
             if cid in used_cids and len(selected_lines) < min(self.max_claims, len(passages)):
-                # Check if another distinct chunk has a competitive sentence remaining
                 continue
             seen_norms.append(s_toks)
             used_cids.add(cid)
@@ -81,7 +85,9 @@ class ExtractiveGroundedSynthesizer:
                 break
 
         if len(selected_lines) < self.max_claims:
-            for _, sent, cid in scored_sentences:
+            for sc, sent, cid in scored_sentences:
+                if selected_lines and sc < score_floor:
+                    continue
                 s_toks = set(tokenize_biomedical(sent, include_subtokens=False, remove_stopwords=True))
                 if any(len(s_toks & prev) / max(1, len(s_toks | prev)) > 0.72 for prev in seen_norms):
                     continue
