@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const savedScheme = localStorage.getItem("scirag-color-scheme");
+      if (savedScheme === "light" || savedScheme === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch (_) {}
+  </script>
+  <title>SciRAG v2.0 — Biomedical Evidence &amp; Citation Audit Workbench</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-light: #f8fafc;
+      --bg-dark: #0b1120;
+      --surface-light: #ffffff;
+      --surface-dark: #111a2e;
+      --surface-alt-light: #f1f5f9;
+      --surface-alt-dark: #17233b;
+      --border-light: #cbd5e1;
+      --border-dark: #253452;
+      --text-light: #0f172a;
+      --text-dark: #f1f5f9;
+      --muted-light: #475569;
+      --muted-dark: #94a3b8;
+      --accent-light: #0369a1;
+      --accent-dark: #38bdf8;
+      --accent-text-light: #ffffff;
+      --accent-text-dark: #082f49;
+      --ok-light: #047857;
+      --ok-dark: #34d399;
+      --warn-light: #b45309;
+      --warn-dark: #fbbf24;
+      --bad-light: #b91c1c;
+      --bad-dark: #f87171;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --accent: var(--accent-light);
+      --accent-text: var(--accent-text-light);
+      --ok: var(--ok-light);
+      --warn: var(--warn-light);
+      --bad: var(--bad-light);
+
+      @media (prefers-color-scheme: dark) {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --border: var(--border-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --accent: var(--accent-dark);
+        --accent-text: var(--accent-text-dark);
+        --ok: var(--ok-dark);
+        --warn: var(--warn-dark);
+        --bad: var(--bad-dark);
+      }
+
+      @supports (color: light-dark(white, black)) {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --accent-text: light-dark(var(--accent-text-light), var(--accent-text-dark));
+        --ok: light-dark(var(--ok-light), var(--ok-dark));
+        --warn: light-dark(var(--warn-light), var(--warn-dark));
+        --bad: light-dark(var(--bad-light), var(--bad-dark));
+      }
+
+      &:has(> head > meta[name="color-scheme"][content="dark"]) {
+        color-scheme: dark;
+      }
+      &:has(> head > meta[name="color-scheme"][content="light"]) {
+        color-scheme: light;
+      }
+
+      accent-color: var(--accent);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.55;
+      background-color: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-inline-size: 76rem;
+      margin-inline: auto;
+      padding: 1.5rem 1.25rem 3rem;
+    }
+
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-block-end: 1.25rem;
+      border-block-end: 1px solid var(--border);
+      margin-block-end: 1.5rem;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      margin: 0.25rem 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.3rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      min-height: 44px;
+      padding: 0.55rem 1rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    button:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    button.preset-btn {
+      min-height: 40px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      background: var(--surface-alt);
+      text-align: start;
+    }
+
+    button.preset-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 1.25rem;
+      margin-block-end: 1.25rem;
+    }
+
+    .panel h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1.15rem;
+    }
+
+    .panel h3 {
+      margin: 0 0 0.5rem;
+      font-size: 1rem;
+    }
+
+    .query-form-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .field-group label {
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+
+    .search-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+
+    input[type="search"] {
+      flex: 1 1 20rem;
+      font: inherit;
+      font-size: max(1rem, 1em);
+      min-height: 48px;
+      padding: 0.65rem 0.9rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    fieldset.mode-group {
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      padding: 0.75rem 1rem;
+      margin: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: center;
+    }
+
+    fieldset.mode-group legend {
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding-inline: 0.4rem;
+    }
+
+    .radio-item, .checkbox-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-height: 36px;
+    }
+
+    .presets-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+      gap: 0.65rem;
+    }
+
+    .status-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.8rem 1rem;
+      border-radius: 0.5rem;
+      background: var(--surface-alt);
+      border-inline-start: 4px solid var(--accent);
+      margin-block-end: 1rem;
+    }
+
+    .status-banner[data-status="GROUNDED"] { border-inline-start-color: var(--ok); }
+    .status-banner[data-status="CONFLICTING_EVIDENCE"] { border-inline-start-color: var(--warn); }
+    .status-banner[data-status="INSUFFICIENT_EVIDENCE"] { border-inline-start-color: var(--bad); }
+
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 0.35rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+    }
+
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.bad { color: var(--bad); border-color: var(--bad); }
+
+    .answer-box {
+      font-size: 1.02rem;
+      line-height: 1.65;
+      margin-block-end: 0.75rem;
+    }
+
+    .cite-link {
+      color: var(--accent);
+      font-weight: 600;
+      text-decoration: none;
+      margin-inline-end: 0.4rem;
+    }
+
+    .cite-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Responsive Accessible Table */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: 460px;
+      container-type: inline-size;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+    }
+
+    table {
+      inline-size: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.88rem;
+    }
+
+    thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--surface-alt);
+      text-align: start;
+      padding: 0.65rem 0.75rem;
+      border-block-end: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody th, tbody td {
+      padding: 0.65rem 0.75rem;
+      border-block-end: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      background: var(--surface);
+      text-align: start;
+      font-weight: 600;
+    }
+
+    caption {
+      text-align: start;
+      font-weight: 700;
+      padding: 0.65rem 0.75rem;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+
+    @container (width < 640px) {
+      table.rank-table,
+      table.rank-table thead,
+      table.rank-table tbody,
+      table.rank-table tr,
+      table.rank-table th,
+      table.rank-table td {
+        display: block;
+      }
+
+      table.rank-table thead {
+        display: none;
+      }
+
+      table.rank-table tr {
+        margin-block-end: 0.85rem;
+        border: 1px solid var(--border);
+        border-radius: 0.4rem;
+      }
+
+      table.rank-table tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        background: var(--surface-alt);
+      }
+
+      table.rank-table td:nth-child(2)::before { content: "BM25 Rank: "; font-weight: 600; }
+      table.rank-table td:nth-child(3)::before { content: "PubMedBERT Rank: "; font-weight: 600; }
+      table.rank-table td:nth-child(4)::before { content: "RRF Score: "; font-weight: 600; }
+      table.rank-table td:nth-child(5)::before { content: "Rerank / ΔRank: "; font-weight: 600; }
+      table.rank-table td:nth-child(6)::before { content: "ColBERT MaxSim: "; font-weight: 600; }
+    }
+
+    .audit-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+      gap: 0.85rem;
+    }
+
+    .audit-card {
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      padding: 0.9rem;
+      background: var(--surface-alt);
+    }
+
+    .nli-meters {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 0.35rem 0.6rem;
+      align-items: center;
+      margin-block: 0.65rem;
+      font-size: 0.82rem;
+    }
+
+    progress {
+      inline-size: 100%;
+      block-size: 0.55rem;
+    }
+
+    .token-chip {
+      display: inline-block;
+      padding: 0.12rem 0.45rem;
+      margin: 0.15rem 0.25rem 0 0;
+      border-radius: 0.25rem;
+      font-size: 0.76rem;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .ablation-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+      gap: 0.75rem;
+    }
+
+    .metric-card {
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      padding: 0.85rem;
+      background: var(--surface-alt);
+    }
+
+    .metric-card .val {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-block: 0.25rem;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      clip-path: inset(50%);
+      overflow: hidden;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      border: 0;
+      white-space: nowrap;
+    }
+
+    footer {
+      margin-block-start: 2rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <h1>SciRAG v2.0 Biomedical Evidence &amp; Citation Audit Workbench</h1>
+        <p>PubMedBERT Bi-Encoder + Bio-BM25 RRF + ColBERT MaxSim + MiniLM Cross-Encoder + DeBERTa-v3 NLI</p>
+      </div>
+      <div class="header-meta">
+        <span class="pill" id="corpus-pill">Loading corpus stats…</span>
+        <span class="pill" id="backend-pill">NLI: checking…</span>
+        <button type="button" id="theme-toggle" aria-label="Toggle color scheme">Theme: Auto</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="panel" aria-labelledby="query-section-heading">
+        <h2 id="query-section-heading">1. Query &amp; Retrieval Pipeline</h2>
+        <search>
+          <form id="query-form" action="/v1/query" method="POST" class="query-form-stack">
+            <div class="field-group">
+              <label for="query-input">Biomedical Question (mutations, alleles, mechanisms, or trial outcomes)</label>
+              <div class="search-row">
+                <input
+                  type="search"
+                  id="query-input"
+                  name="query"
+                  required
+                  minlength="2"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  enterkeyhint="search"
+                  value="In the FLAURA ctDNA analysis (NCT02296125), what frequencies of MET amplification and EGFR C797S occurred on first-line osimertinib without T790M?"
+                >
+                <button type="submit" class="primary" id="submit-btn">Run Evidence Audit</button>
+              </div>
+            </div>
+
+            <fieldset class="mode-group">
+              <legend>Retrieval Mode</legend>
+              <span class="radio-item">
+                <input type="radio" id="mode-hybrid-rerank" name="mode" value="hybrid_rerank" checked>
+                <label for="mode-hybrid-rerank">Full Neural Hybrid (RRF + MaxSim + MiniLM)</label>
+              </span>
+              <span class="radio-item">
+                <input type="radio" id="mode-hybrid" name="mode" value="hybrid">
+                <label for="mode-hybrid">Hybrid RRF</label>
+              </span>
+              <span class="radio-item">
+                <input type="radio" id="mode-dense" name="mode" value="dense">
+                <label for="mode-dense">PubMedBERT Dense</label>
+              </span>
+              <span class="radio-item">
+                <input type="radio" id="mode-bm25" name="mode" value="bm25">
+                <label for="mode-bm25">Bio-BM25</label>
+              </span>
+            </fieldset>
+
+            <div class="checkbox-item">
+              <input type="checkbox" id="gate-toggle" name="enable_gate" checked>
+              <label for="gate-toggle">Enable Conformal Abstention Gate &amp; Inter-Study Contradiction Audit</label>
+            </div>
+          </form>
+        </search>
+
+        <h3>One-Click Showcase Presets</h3>
+        <div class="presets-grid" id="presets-container">
+          <button type="button" class="preset-btn" data-preset="In the FLAURA ctDNA analysis (NCT02296125), what frequencies of MET amplification and EGFR C797S occurred on first-line osimertinib without T790M?">
+            1. Exact ID Lookalike (EGFR C797S vs T790M)
+          </button>
+          <button type="button" class="preset-btn" data-preset="How does inhibiting the malarial pre-mRNA splicing kinase kill both liver and blood stages while blocking mosquito transmission?">
+            2. Mechanistic Paraphrase (PfCLK3 splicing)
+          </button>
+          <button type="button" class="preset-btn" data-preset="Contrast TAILOR-PCI genotype-guided P2Y12 primary endpoint results against the POPular Genetics IPD meta-analysis on DAPT de-escalation.">
+            3. Conflicting Evidence (TAILOR-PCI vs POPular)
+          </button>
+          <button type="button" class="preset-btn" data-preset="What is the biochemical IC50 of fabricated compound XZ-9901 against PfCLK3?">
+            4. Adversarial Trap (XZ-9901 Refusal)
+          </button>
+        </div>
+      </section>
+
+      <div id="live-status" role="status" aria-live="polite" class="visually-hidden"></div>
+
+      <section class="panel" aria-labelledby="answer-heading">
+        <h2 id="answer-heading">2. Grounded Answer &amp; Contradiction Alerts</h2>
+        <div class="status-banner" id="status-banner" data-status="GROUNDED">
+          <div>
+            <span class="badge ok" id="status-badge">READY</span>
+            <span id="latency-text" style="margin-inline-start: 0.5rem;">Run a query to inspect live PubMed retrieval and DeBERTa-v3 NLI audit.</span>
+          </div>
+          <div id="citation-links"></div>
+        </div>
+        <div class="answer-box" id="answer-box">Select a preset above or enter a biomedical query to inspect grounded claims.</div>
+        <div id="contradictions-box" class="audit-grid"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="rank-shift-heading">
+        <h2 id="rank-shift-heading">3. Live Rank-Shift Attribution Table</h2>
+        <div tabindex="0" role="region" aria-labelledby="rank-table-caption" class="table-wrapper">
+          <table class="rank-table">
+            <caption id="rank-table-caption">BM25 vs PubMedBERT vs Weighted RRF vs Stage-3 Cross-Encoder + ColBERT MaxSim</caption>
+            <thead>
+              <tr>
+                <th scope="col">PMID / Chunk &amp; Section</th>
+                <th scope="col">BM25 Rank</th>
+                <th scope="col">PubMedBERT Rank</th>
+                <th scope="col">RRF Score</th>
+                <th scope="col">Stage-3 Rerank (ΔRank)</th>
+                <th scope="col">ColBERT MaxSim &amp; Matched Tokens</th>
+              </tr>
+            </thead>
+            <tbody id="rank-tbody">
+              <tr><td colspan="6">No query executed yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="nli-audit-heading">
+        <h2 id="nli-audit-heading">4. Sentence-by-Sentence NLI Claim Audit</h2>
+        <div id="nli-cards" class="audit-grid">
+          <div class="audit-card">NLI claim verification cards appear here after querying.</div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="bench-heading">
+        <h2 id="bench-heading">5. 100-Query Real PubMed Ablation Summary</h2>
+        <div id="ablation-cards" class="ablation-grid">
+          <div class="metric-card">Loading benchmark summary…</div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      SciRAG v2.0 — Verbatim PubMed Evidence Audit &amp; Conformal Abstention Workbench
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const metaScheme = document.querySelector('meta[name="color-scheme"]');
+      const themeBtn = document.getElementById("theme-toggle");
+      const mql = window.matchMedia("(prefers-color-scheme: dark)");
+
+      function currentRenderedTheme() {
+        const c = metaScheme.content;
+        if (c === "dark" || c === "light") return c;
+        return mql.matches ? "dark" : "light";
+      }
+
+      function updateThemeButton() {
+        const stored = (() => { try { return localStorage.getItem("scirag-color-scheme"); } catch (_) { return null; } })();
+        const rendered = currentRenderedTheme();
+        themeBtn.textContent = stored ? `Theme: ${rendered} (pinned)` : `Theme: Auto (${rendered})`;
+      }
+
+      themeBtn.addEventListener("click", () => {
+        const sys = mql.matches ? "dark" : "light";
+        const target = currentRenderedTheme() === "dark" ? "light" : "dark";
+        try {
+          if (target === sys) {
+            localStorage.removeItem("scirag-color-scheme");
+            metaScheme.content = "light dark";
+          } else {
+            localStorage.setItem("scirag-color-scheme", target);
+            metaScheme.content = target;
+          }
+        } catch (_) {
+          metaScheme.content = target;
+        }
+        updateThemeButton();
+      });
+
+      mql.addEventListener("change", updateThemeButton);
+      updateThemeButton();
+
+      const form = document.getElementById("query-form");
+      const queryInput = document.getElementById("query-input");
+      const submitBtn = document.getElementById("submit-btn");
+      const liveStatus = document.getElementById("live-status");
+
+      queryInput.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" && ev.isComposing) {
+          ev.preventDefault();
+        }
+      });
+
+      document.querySelectorAll(".preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          queryInput.value = btn.dataset.preset || "";
+          runAudit();
+        });
+      });
+
+      function escapeHtml(text) {
+        return String(text)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function renderResult(data) {
+        const banner = document.getElementById("status-banner");
+        const badge = document.getElementById("status-badge");
+        const latencyEl = document.getElementById("latency-text");
+        const citeLinks = document.getElementById("citation-links");
+        const answerBox = document.getElementById("answer-box");
+        const contraBox = document.getElementById("contradictions-box");
+        const tbody = document.getElementById("rank-tbody");
+        const nliCards = document.getElementById("nli-cards");
+
+        banner.dataset.status = data.status;
+        badge.textContent = data.status;
+        badge.className = "badge " + (
+          data.status === "GROUNDED" ? "ok" :
+          data.status === "CONFLICTING_EVIDENCE" || data.status === "PARTIALLY_SUPPORTED" ? "warn" : "bad"
+        );
+        latencyEl.textContent = `Mode: ${data.mode} | Latency: ${data.latency_ms.toFixed(1)} ms | NLI: ${data.verification.nli_backend} | CitPrec: ${(data.verification.citation_precision * 100).toFixed(0)}%`;
+
+        citeLinks.innerHTML = (data.citations || []).map((cid) => {
+          const pmid = cid.replace("PMID:", "").split("#")[0];
+          return `<a class="cite-link" href="https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(pmid)}/" target="_blank" rel="noopener noreferrer">[${escapeHtml(cid)}]</a>`;
+        }).join(" ");
+
+        answerBox.textContent = data.answer;
+
+        // Contradictions
+        if (data.contradictions && data.contradictions.length > 0) {
+          contraBox.innerHTML = data.contradictions.map((c) => `
+            <article class="audit-card">
+              <h3>Inter-Study Contradiction (P=${c.contradiction_score.toFixed(2)})</h3>
+              <p><strong><a class="cite-link" href="https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(c.pmid_a)}/" target="_blank" rel="noopener noreferrer">PMID:${escapeHtml(c.pmid_a)}</a>:</strong> ${escapeHtml(c.claim_a)}</p>
+              <p><strong><a class="cite-link" href="https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(c.pmid_b)}/" target="_blank" rel="noopener noreferrer">PMID:${escapeHtml(c.pmid_b)}</a>:</strong> ${escapeHtml(c.claim_b)}</p>
+            </article>
+          `).join("");
+        } else {
+          contraBox.innerHTML = "";
+        }
+
+        // Rank-Shift Table
+        const passages = data.retrieved_passages || [];
+        if (passages.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6">No passages retrieved.</td></tr>';
+        } else {
+          tbody.innerHTML = passages.map((p) => {
+            const pmid = p.chunk.pmid;
+            const bmRank = p.bm25_rank != null ? `#${p.bm25_rank}` : "—";
+            const dRank = p.dense_rank != null ? `#${p.dense_rank}` : "—";
+            const rrfVal = p.rrf_score != null ? p.rrf_score.toFixed(4) : (p.channel_scores.rrf ? p.channel_scores.rrf.toFixed(4) : "—");
+            const rrRank = p.rerank_rank != null ? `#${p.rerank_rank}` : `#${p.rank}`;
+            const delta = p.delta_rank != null ? (p.delta_rank > 0 ? `+${p.delta_rank}` : `${p.delta_rank}`) : "0";
+            const dClass = (p.delta_rank || 0) > 0 ? "ok" : ((p.delta_rank || 0) < 0 ? "warn" : "");
+            const maxsim = p.maxsim_score != null ? p.maxsim_score.toFixed(3) : "—";
+            const tokens = (p.matched_tokens || []).map((t) => `<span class="token-chip">${escapeHtml(t)}</span>`).join("");
+            return `
+              <tr>
+                <th scope="row">
+                  <a class="cite-link" href="https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(pmid)}/" target="_blank" rel="noopener noreferrer">${escapeHtml(p.chunk.chunk_id)}</a>
+                  <span class="badge">${escapeHtml(p.chunk.section)}</span>
+                  <div style="font-weight:400;font-size:0.8rem;color:var(--muted);margin-top:0.2rem;">${escapeHtml(p.chunk.title)}</div>
+                </th>
+                <td>${bmRank}</td>
+                <td>${dRank}</td>
+                <td>${rrfVal}</td>
+                <td><strong>${rrRank}</strong> <span class="badge ${dClass}">Δ ${delta}</span></td>
+                <td><div>${maxsim}</div><div>${tokens}</div></td>
+              </tr>
+            `;
+          }).join("");
+        }
+
+        // NLI Cards
+        const claims = data.verification.claim_verdicts || [];
+        if (claims.length === 0) {
+          nliCards.innerHTML = `<div class="audit-card"><strong>Gate Decision:</strong> ${escapeHtml(data.verification.abstention_reason || "Abstained")}</div>`;
+        } else {
+          nliCards.innerHTML = claims.map((cv, idx) => `
+            <article class="audit-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                <strong>Claim ${idx + 1}</strong>
+                <span class="badge ${cv.supported ? "ok" : "bad"}">${cv.supported ? "VERIFIED" : "UNVERIFIED"} (${escapeHtml(cv.nli_label)})</span>
+              </div>
+              <p>${escapeHtml(cv.sentence)}</p>
+              <div class="nli-meters">
+                <span>Entailment</span>
+                <progress value="${cv.nli_entailment}" max="1"></progress>
+                <span>${(cv.nli_entailment * 100).toFixed(1)}%</span>
+                <span>Neutral</span>
+                <progress value="${cv.nli_neutral}" max="1"></progress>
+                <span>${(cv.nli_neutral * 100).toFixed(1)}%</span>
+                <span>Contradiction</span>
+                <progress value="${cv.nli_contradiction}" max="1"></progress>
+                <span>${(cv.nli_contradiction * 100).toFixed(1)}%</span>
+              </div>
+              <div style="font-size:0.82rem;color:var(--muted);">${escapeHtml(cv.reason)}</div>
+            </article>
+          `).join("");
+        }
+
+        liveStatus.textContent = `Audit complete: ${data.status} in ${data.latency_ms.toFixed(1)} ms.`;
+      }
+
+      async function runAudit() {
+        const query = queryInput.value.trim();
+        if (query.length < 2) return;
+        const modeEl = form.querySelector('input[name="mode"]:checked');
+        const mode = modeEl ? modeEl.value : "hybrid_rerank";
+        const enableGate = document.getElementById("gate-toggle").checked;
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Auditing…";
+        try {
+          const resp = await fetch("/v1/query", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ query, top_k: 5, mode, enable_gate: enableGate }),
+          });
+          if (!resp.ok) {
+            const err = await resp.json();
+            throw new Error(err.detail || "Request failed");
+          }
+          const data = await resp.json();
+          renderResult(data);
+        } catch (err) {
+          document.getElementById("answer-box").textContent = "Error: " + err.message;
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Run Evidence Audit";
+        }
+      }
+
+      form.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        runAudit();
+      });
+
+      async function loadMetadata() {
+        try {
+          const [statsResp, benchResp] = await Promise.all([
+            fetch("/v1/corpus/stats"),
+            fetch("/v1/benchmark/summary"),
+          ]);
+          if (statsResp.ok) {
+            const s = await statsResp.json();
+            document.getElementById("corpus-pill").textContent = `${s.documents} PubMed Articles · ${s.chunks} Chunks`;
+            document.getElementById("backend-pill").textContent = `Dense: ${s.dense_backend} · NLI: ${s.nli_backend}`;
+          }
+          if (benchResp.ok) {
+            const rows = await benchResp.json();
+            document.getElementById("ablation-cards").innerHTML = rows.map((r) => `
+              <article class="metric-card">
+                <h3>${escapeHtml(r.mode)}</h3>
+                <div class="val">R@5 ${r.recall_at_5.toFixed(3)} · MRR ${r.mrr_at_10.toFixed(3)}</div>
+                <div style="font-size:0.84rem;color:var(--muted);">
+                  nDCG@10: ${r.ndcg_at_10.toFixed(3)}<br>
+                  CitPrec: ${(r.citation_precision * 100).toFixed(1)}% · Halluc: ${(r.hallucination_rate * 100).toFixed(1)}%<br>
+                  Abs F1: ${r.abstention_f1.toFixed(3)} · ${r.mean_latency_ms.toFixed(1)} ms
+                </div>
+              </article>
+            `).join("");
+          }
+        } catch (_) {}
+      }
+
+      loadMetadata();
+    })();
+  </script>
+</body>
+</html>
