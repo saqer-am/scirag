@@ -1,11 +1,12 @@
-"""Hybrid biomedical retrieval: Okapi Bio-BM25, dense LSA vector index, and Reciprocal Rank Fusion."""
+"""Hybrid biomedical retrieval: Bio-BM25, PubMedBERT dense index, RRF fusion, ColBERT MaxSim, and Cross-Encoder reranking."""
 
 from __future__ import annotations
 
 import math
 import re
 from collections import Counter, defaultdict
-from typing import Protocol, Sequence
+from pathlib import Path
+from typing import Literal, Protocol, Sequence
 
 import numpy as np
 from scipy.sparse import hstack
@@ -13,12 +14,21 @@ from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import normalize
 
+from scirag.neural_retrieval import (
+    MiniLMCrossEncoder,
+    PubMedBERTEmbedder,
+    RidgeSemanticBridge,
+    compute_colbert_maxsim,
+    get_minilm_cross_encoder,
+    get_pubmedbert_embedder,
+    load_precomputed_embeddings,
+)
 from scirag.schemas import DocumentChunk, RetrievedPassage
 from scirag.tokenizer import extract_bio_identifiers, tokenize_biomedical
 
 
 class TextEmbedder(Protocol):
-    """Protocol for optional external dense embedding backends (e.g., SentenceTransformer)."""
+    """Protocol for optional external dense embedding backends (e.g., PubMedBERT or SentenceTransformer)."""
 
     def encode(self, texts: list[str]) -> np.ndarray:
         """Return an L2-normalized 2D float32 array of shape (len(texts), dim)."""
@@ -28,12 +38,12 @@ class TextEmbedder(Protocol):
 class SentenceTransformerEmbedder:
     """Optional wrapper around ``sentence_transformers.SentenceTransformer`` when installed."""
 
-    def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5") -> None:
+    def __init__(self, model_name: str = "NeuML/pubmedbert-base-embeddings") -> None:
         try:
             from sentence_transformers import SentenceTransformer  # type: ignore[import-not-found]
         except ImportError as exc:
             raise ImportError(
-                "sentence_transformers is not installed. Use the default offline LSA backend "
+                "sentence_transformers is not installed. Use the built-in PubMedBERT/LSA backend "
                 "or install scirag[embeddings]."
             ) from exc
         self._model = SentenceTransformer(model_name)
@@ -113,28 +123,36 @@ class BM25Index:
                     score=sc,
                     rank=rank_idx,
                     channel_scores={"bm25": sc},
+                    bm25_rank=rank_idx,
                 )
             )
         return results
 
 
 class DenseVectorIndex:
-    """Offline word+char TF-IDF + TruncatedSVD LSA dense index with optional SentenceTransformer hook."""
+    """PubMedBERT dense neural index with FP16 shard + Ridge CPU bridge and LSA fallback."""
 
     def __init__(
         self,
         n_components: int = 128,
         embedder: TextEmbedder | None = None,
         random_state: int = 42,
+        use_neural: Literal["auto", "always", "never"] = "auto",
+        data_dir: str | Path | None = None,
     ) -> None:
         self.n_components = n_components
         self.embedder = embedder
         self.random_state = random_state
+        self.use_neural = use_neural
+        self.data_dir = Path(data_dir) if data_dir is not None else Path(__file__).resolve().parents[2] / "data"
         self.chunks: list[DocumentChunk] = []
         self._word_vec: TfidfVectorizer | None = None
         self._char_vec: TfidfVectorizer | None = None
         self._svd: TruncatedSVD | None = None
         self._doc_matrix: np.ndarray = np.empty((0, 0), dtype=np.float32)
+        self._neural_embedder: PubMedBERTEmbedder | None = None
+        self._ridge_bridge: RidgeSemanticBridge | None = None
+        self._active_backend: str = "lsa"
 
     @staticmethod
     def _bio_analyzer(text: str) -> list[str]:
@@ -143,7 +161,7 @@ class DenseVectorIndex:
         return tokens + bigrams
 
     def build(self, chunks: Sequence[DocumentChunk]) -> "DenseVectorIndex":
-        """Fit TF-IDF + TruncatedSVD (or external embedder) and store L2-normalized chunk vectors."""
+        """Build dense L2-normalized vectors using PubMedBERT (or shards/Ridge/LSA fallback)."""
         self.chunks = list(chunks)
         if not self.chunks:
             self._doc_matrix = np.empty((0, 0), dtype=np.float32)
@@ -154,8 +172,49 @@ class DenseVectorIndex:
         if self.embedder is not None:
             vecs = np.asarray(self.embedder.encode(texts), dtype=np.float32)
             self._doc_matrix = normalize(vecs, norm="l2", axis=1).astype(np.float32)
+            self._active_backend = "custom_embedder"
             return self
 
+        if self.use_neural != "never":
+            emb_map, bridge = load_precomputed_embeddings(self.data_dir)
+            matched = sum(1 for c in self.chunks if c.chunk_id in emb_map)
+            use_precomputed = matched >= max(1, int(0.8 * len(self.chunks))) and len(self.chunks) >= 20
+
+            if use_precomputed or self.use_neural == "always":
+                neural = get_pubmedbert_embedder()
+                self._neural_embedder = neural
+                self._ridge_bridge = bridge
+
+                if use_precomputed:
+                    dim = len(next(iter(emb_map.values())))
+                    mat = np.zeros((len(self.chunks), dim), dtype=np.float32)
+                    missing_indices: list[int] = []
+                    missing_texts: list[str] = []
+                    for idx, ch in enumerate(self.chunks):
+                        if ch.chunk_id in emb_map:
+                            mat[idx] = emb_map[ch.chunk_id]
+                        else:
+                            missing_indices.append(idx)
+                            missing_texts.append(texts[idx])
+                    if missing_indices:
+                        if neural is not None:
+                            new_vecs = neural.encode(missing_texts)
+                        elif bridge is not None:
+                            new_vecs = bridge.encode(missing_texts)
+                        else:
+                            new_vecs = np.ones((len(missing_indices), dim), dtype=np.float32)
+                        for i_pos, chunk_idx in enumerate(missing_indices):
+                            mat[chunk_idx] = new_vecs[i_pos]
+                    self._doc_matrix = normalize(mat, norm="l2", axis=1).astype(np.float32)
+                    self._active_backend = "pubmedbert" if neural is not None else "pubmedbert_ridge"
+                    return self
+
+                if neural is not None:
+                    self._doc_matrix = neural.encode(texts)
+                    self._active_backend = "pubmedbert"
+                    return self
+
+        # Compact offline LSA fallback for small synthetic corpora or custom datasets
         self._word_vec = TfidfVectorizer(
             analyzer=self._bio_analyzer,
             lowercase=False,
@@ -184,6 +243,7 @@ class DenseVectorIndex:
             dense = combined.toarray()
 
         self._doc_matrix = normalize(dense, norm="l2", axis=1).astype(np.float32)
+        self._active_backend = "lsa"
         return self
 
     def encode_query(self, query: str) -> np.ndarray:
@@ -191,6 +251,12 @@ class DenseVectorIndex:
         if self.embedder is not None:
             q_vec = np.asarray(self.embedder.encode([query]), dtype=np.float32)
             return normalize(q_vec, norm="l2", axis=1)[0]
+
+        if self._active_backend in {"pubmedbert", "pubmedbert_ridge"}:
+            if self._neural_embedder is not None:
+                return self._neural_embedder.encode([query])[0]
+            if self._ridge_bridge is not None:
+                return self._ridge_bridge.encode([query])[0]
 
         if self._word_vec is None or self._char_vec is None:
             raise RuntimeError("DenseVectorIndex must be built before querying.")
@@ -223,6 +289,7 @@ class DenseVectorIndex:
                     score=sc,
                     rank=rank_idx,
                     channel_scores={"dense": sc},
+                    dense_rank=rank_idx,
                 )
             )
         return results
@@ -249,6 +316,8 @@ def reciprocal_rank_fusion(
     rrf_scores: dict[str, float] = defaultdict(float)
     chunk_by_id: dict[str, DocumentChunk] = {}
     merged_channels: dict[str, dict[str, float]] = defaultdict(dict)
+    bm25_ranks: dict[str, int | None] = {}
+    dense_ranks: dict[str, int | None] = {}
 
     for w, rlist in zip(list_weights, ranked_lists):
         for pos, item in enumerate(rlist, start=1):
@@ -256,36 +325,66 @@ def reciprocal_rank_fusion(
             chunk_by_id[cid] = item.chunk
             rrf_scores[cid] += w * (1.0 / (k_rrf + pos))
             merged_channels[cid].update(item.channel_scores)
+            if item.bm25_rank is not None:
+                bm25_ranks[cid] = item.bm25_rank
+            if item.dense_rank is not None:
+                dense_ranks[cid] = item.dense_rank
 
     sorted_cids = sorted(rrf_scores.keys(), key=lambda cid: rrf_scores[cid], reverse=True)[:top_k]
     fused: list[RetrievedPassage] = []
     for rank_idx, cid in enumerate(sorted_cids, start=1):
         ch_scores = dict(merged_channels[cid])
-        ch_scores["rrf"] = float(rrf_scores[cid])
+        rrf_val = float(rrf_scores[cid])
+        ch_scores["rrf"] = rrf_val
         fused.append(
             RetrievedPassage(
                 chunk=chunk_by_id[cid],
-                score=float(rrf_scores[cid]),
+                score=rrf_val,
                 rank=rank_idx,
                 channel_scores=ch_scores,
+                bm25_rank=bm25_ranks.get(cid),
+                dense_rank=dense_ranks.get(cid),
+                rrf_score=rrf_val,
             )
         )
     return fused
 
 
 class CrossEncoderReranker:
-    """Biomedical interaction cross-reranker over exact IDs, ordered bigrams, numerics, section prior, and LSA."""
+    """Stage 3 reranker combining MiniLM Cross-Encoder, ColBERT token MaxSim, and bio-ID disambiguation."""
 
     _SECTION_PRIORS: dict[str, float] = {
-        "RESULTS": 0.08,
-        "ABSTRACT": 0.06,
+        "RESULTS": 0.06,
+        "CONCLUSIONS": 0.05,
         "DISCUSSION": 0.04,
-        "METHODS": 0.03,
+        "ABSTRACT": 0.04,
+        "BACKGROUND": 0.02,
+        "METHODS": 0.02,
     }
     _NUM_RE = re.compile(r"\b\d+(?:\.\d+)?(?:\s*(?:nm|um|mm|mg|kg|ms|%|fold|a|å|h|hours|days))?\b", re.IGNORECASE)
 
-    def __init__(self, dense_index: DenseVectorIndex | None = None) -> None:
+    def __init__(
+        self,
+        dense_index: DenseVectorIndex | None = None,
+        *,
+        use_neural: bool = True,
+    ) -> None:
         self.dense_index = dense_index
+        self.use_neural = use_neural
+        self._cross_encoder: MiniLMCrossEncoder | None = None
+        self._token_embedder: PubMedBERTEmbedder | None = None
+
+    def _ensure_neural(self) -> tuple[MiniLMCrossEncoder | None, PubMedBERTEmbedder | None]:
+        if not self.use_neural:
+            return None, None
+        if self._cross_encoder is None:
+            self._cross_encoder = get_minilm_cross_encoder()
+        if self._token_embedder is None:
+            if self.dense_index is not None and self.dense_index._neural_embedder is not None:
+                self._token_embedder = self.dense_index._neural_embedder
+            else:
+                self._token_embedder = get_pubmedbert_embedder()
+        return self._cross_encoder, self._token_embedder
 
     @staticmethod
     def _ordered_bigram_overlap(q_tokens: list[str], doc_tokens: list[str]) -> float:
@@ -300,7 +399,6 @@ class CrossEncoderReranker:
         positions = [idx for idx, tok in enumerate(doc_tokens) if tok in q_set]
         if len(positions) < 2:
             return 1.0 if len(positions) == 1 else 0.0
-        # Compactness of matched query terms within passage
         span = positions[-1] - positions[0] + 1
         matched_unique = len({doc_tokens[p] for p in positions})
         return min(1.0, matched_unique / max(1.0, math.sqrt(span)))
@@ -312,6 +410,8 @@ class CrossEncoderReranker:
         *,
         dense_sim: float | None = None,
         rrf_norm: float = 0.0,
+        minilm_score: float | None = None,
+        maxsim_score: float | None = None,
     ) -> float:
         """Compute fine-grained interaction score between ``query`` and ``passage``."""
         doc_text = f"{passage.chunk.title}. {passage.chunk.text}".strip()
@@ -319,9 +419,8 @@ class CrossEncoderReranker:
         d_tokens = tokenize_biomedical(doc_text, include_subtokens=False, remove_stopwords=True)
 
         q_set = set(q_tokens)
-        d_set = set(d_tokens)
 
-        # 1) Exact biomedical identifier match (strictly distinguishes JAK1 vs JAK2, 3SN6 vs 2RH1)
+        # 1) Exact biomedical identifier match (strictly distinguishes JAK1 vs JAK2, 3SN6 vs 2RH1, C797S vs T790M)
         q_ids = [ident.lower() for ident in extract_bio_identifiers(query)]
         d_ids_set = {ident.lower() for ident in passage.chunk.bio_entities} | {
             ident.lower() for ident in extract_bio_identifiers(doc_text)
@@ -334,42 +433,56 @@ class CrossEncoderReranker:
             id_recall = 0.0
             missing_penalty = 0.0
 
-        # 2) Core token recall (with subtoken fallback for compound phrases)
+        # 2) Core token recall & proximity
         q_sub = set(tokenize_biomedical(query, include_subtokens=True, remove_stopwords=True))
         d_sub = set(tokenize_biomedical(doc_text, include_subtokens=True, remove_stopwords=True))
         lex_recall = len(q_sub & d_sub) / max(1, len(q_sub))
-
-        # 3) Ordered bigram proximity and term compactness
         bigram_score = self._ordered_bigram_overlap(q_tokens, d_tokens)
         density_score = self._min_window_density(q_set, d_tokens)
 
-        # 4) Numeric/unit matching
+        # 3) Numeric/unit matching
         q_nums = {m.group(0).lower().strip() for m in self._NUM_RE.finditer(query)}
         d_nums = {m.group(0).lower().strip() for m in self._NUM_RE.finditer(doc_text)}
         num_score = (len(q_nums & d_nums) / len(q_nums)) if q_nums else 0.0
 
-        # 5) Section prior + dense semantic score
-        sec_prior = self._SECTION_PRIORS.get(passage.chunk.section.upper(), 0.03)
+        sec_prior = self._SECTION_PRIORS.get(passage.chunk.section.upper(), 0.02)
         if dense_sim is None:
             dense_sim = passage.channel_scores.get("dense", 0.0)
-            if dense_sim == 0.0 and self.dense_index is not None:
+            if dense_sim == 0.0 and self.dense_index is not None and self.dense_index.chunks:
                 q_vec = self.dense_index.encode_query(query)
-                # Fallback if not already scored
                 idx_map = {c.chunk_id: i for i, c in enumerate(self.dense_index.chunks)}
                 if passage.chunk.chunk_id in idx_map:
                     dense_sim = float(self.dense_index._doc_matrix[idx_map[passage.chunk.chunk_id]] @ q_vec)
 
-        score = (
-            0.34 * id_recall
-            + 0.25 * lex_recall
-            + 0.14 * bigram_score
-            + 0.08 * density_score
-            + 0.05 * num_score
-            + 0.16 * max(0.0, dense_sim)
-            + 0.08 * rrf_norm
-            + sec_prior
-            - missing_penalty
-        )
+        if maxsim_score is None:
+            maxsim_score, _ = compute_colbert_maxsim(query, doc_text, embedder=None)
+
+        if minilm_score is not None:
+            score = (
+                0.34 * minilm_score
+                + 0.22 * maxsim_score
+                + 0.22 * id_recall
+                + 0.10 * lex_recall
+                + 0.06 * bigram_score
+                + 0.06 * rrf_norm
+                + 0.04 * num_score
+                + 0.06 * max(0.0, dense_sim)
+                + sec_prior
+                - missing_penalty
+            )
+        else:
+            score = (
+                0.30 * id_recall
+                + 0.22 * lex_recall
+                + 0.14 * maxsim_score
+                + 0.11 * bigram_score
+                + 0.07 * density_score
+                + 0.04 * num_score
+                + 0.16 * max(0.0, dense_sim)
+                + 0.08 * rrf_norm
+                + sec_prior
+                - missing_penalty
+            )
         return float(max(0.0, score))
 
     def rerank(
@@ -379,7 +492,7 @@ class CrossEncoderReranker:
         *,
         top_k: int = 5,
     ) -> list[RetrievedPassage]:
-        """Rerank candidate passages and return top-k sorted by interaction score."""
+        """Rerank candidate passages with MiniLM cross-encoder + ColBERT MaxSim + bio-ID precision."""
         if not candidates or top_k <= 0:
             return []
 
@@ -390,24 +503,60 @@ class CrossEncoderReranker:
             for idx, chunk in enumerate(self.dense_index.chunks):
                 dense_lookup[chunk.chunk_id] = float(sims[idx])
 
+        cross_enc, tok_emb = self._ensure_neural()
+        doc_texts = [f"{c.chunk.title}. {c.chunk.text}".strip() for c in candidates]
+
+        minilm_scores: list[float | None]
+        if cross_enc is not None:
+            minilm_scores = [float(s) for s in cross_enc.score_pairs(query, doc_texts)]
+        else:
+            minilm_scores = [None] * len(candidates)
+
+        q_tok_cache = tok_emb.encode_tokens(query, max_length=96) if tok_emb is not None else None
+
         scored: list[tuple[float, RetrievedPassage]] = []
-        for cand in candidates:
+        for pre_rank, (cand, doc_text, ml_score) in enumerate(zip(candidates, doc_texts, minilm_scores), start=1):
             rrf_val = cand.channel_scores.get("rrf", cand.score)
             rrf_norm = rrf_val / max_rrf if max_rrf > 0 else 0.0
             d_sim = dense_lookup.get(cand.chunk.chunk_id, cand.channel_scores.get("dense"))
-            r_score = self.score_pair(query, cand, dense_sim=d_sim, rrf_norm=rrf_norm)
+
+            maxsim_sc, matched_toks = compute_colbert_maxsim(
+                query,
+                doc_text,
+                embedder=tok_emb,
+                query_token_cache=q_tok_cache,
+            )
+
+            r_score = self.score_pair(
+                query,
+                cand,
+                dense_sim=d_sim,
+                rrf_norm=rrf_norm,
+                minilm_score=ml_score,
+                maxsim_score=maxsim_sc,
+            )
+
             ch = dict(cand.channel_scores)
             if d_sim is not None:
                 ch["dense"] = float(d_sim)
-            ch["rerank"] = r_score
+            ch["maxsim"] = round(float(maxsim_sc), 4)
+            if ml_score is not None:
+                ch["minilm"] = round(float(ml_score), 4)
+            ch["rerank"] = round(float(r_score), 4)
+
             scored.append(
                 (
                     r_score,
                     RetrievedPassage(
                         chunk=cand.chunk,
                         score=r_score,
-                        rank=cand.rank,
+                        rank=pre_rank,
                         channel_scores=ch,
+                        bm25_rank=cand.bm25_rank,
+                        dense_rank=cand.dense_rank,
+                        rrf_score=cand.rrf_score if cand.rrf_score is not None else ch.get("rrf"),
+                        maxsim_score=round(float(maxsim_sc), 4),
+                        matched_tokens=matched_toks,
                     ),
                 )
             )
@@ -415,38 +564,52 @@ class CrossEncoderReranker:
         scored.sort(key=lambda item: item[0], reverse=True)
         reranked: list[RetrievedPassage] = []
         for rank_idx, (_, item) in enumerate(scored[:top_k], start=1):
+            baseline_rank = item.rank
+            delta = baseline_rank - rank_idx
             reranked.append(
                 RetrievedPassage(
                     chunk=item.chunk,
                     score=item.score,
                     rank=rank_idx,
                     channel_scores=item.channel_scores,
+                    bm25_rank=item.bm25_rank,
+                    dense_rank=item.dense_rank,
+                    rrf_score=item.rrf_score,
+                    rerank_rank=rank_idx,
+                    delta_rank=delta,
+                    maxsim_score=item.maxsim_score,
+                    matched_tokens=item.matched_tokens,
                 )
             )
         return reranked
 
 
 class HybridRetriever:
-    """Unified retriever supporting dense-only, bm25-only, hybrid RRF, and hybrid+rerank modes."""
+    """Unified 3-stage retriever supporting dense, bm25, hybrid RRF, and neural hybrid_rerank modes."""
 
     def __init__(
         self,
         *,
-        bm25_weight: float = 1.15,
-        dense_weight: float = 0.85,
+        bm25_weight: float = 1.05,
+        dense_weight: float = 1.05,
         k_rrf: int = 60,
         n_components: int = 128,
         embedder: TextEmbedder | None = None,
+        use_neural: Literal["auto", "always", "never"] = "auto",
     ) -> None:
         self.bm25 = BM25Index()
-        self.dense = DenseVectorIndex(n_components=n_components, embedder=embedder)
-        self.reranker = CrossEncoderReranker(dense_index=self.dense)
+        self.dense = DenseVectorIndex(
+            n_components=n_components,
+            embedder=embedder,
+            use_neural=use_neural,
+        )
+        self.reranker = CrossEncoderReranker(dense_index=self.dense, use_neural=(use_neural != "never"))
         self.bm25_weight = bm25_weight
         self.dense_weight = dense_weight
         self.k_rrf = k_rrf
 
     def fit(self, chunks: Sequence[DocumentChunk]) -> "HybridRetriever":
-        """Index ``chunks`` in both sparse Bio-BM25 and dense LSA vector indices."""
+        """Index ``chunks`` in both sparse Bio-BM25 and dense PubMedBERT/LSA indices."""
         self.bm25.build(chunks)
         self.dense.build(chunks)
         return self
@@ -457,23 +620,31 @@ class HybridRetriever:
         *,
         top_k: int = 5,
         mode: str = "hybrid_rerank",
-        candidate_pool: int = 35,
+        candidate_pool: int = 25,
     ) -> list[RetrievedPassage]:
         """Retrieve ranked passages using ``dense``, ``bm25``, ``hybrid``, or ``hybrid_rerank``."""
         if mode == "dense":
             return self.dense.search(query, top_k=top_k)
         if mode == "bm25":
             return self.bm25.search(query, top_k=top_k)
-        if mode in {"hybrid", "hybrid_rerank"}:
+        if mode in {"hybrid", "hybrid_rerank", "full"}:
             pool = max(top_k, candidate_pool)
-            bm25_hits = self.bm25.search(query, top_k=pool)
-            dense_hits = self.dense.search(query, top_k=pool)
+            rank_depth = max(pool, 60)
+            bm25_all = self.bm25.search(query, top_k=rank_depth)
+            dense_all = self.dense.search(query, top_k=rank_depth)
+            bm25_ranks = {p.chunk.chunk_id: p.rank for p in bm25_all}
+            dense_ranks = {p.chunk.chunk_id: p.rank for p in dense_all}
+
             fused = reciprocal_rank_fusion(
-                [bm25_hits, dense_hits],
+                [bm25_all[:pool], dense_all[:pool]],
                 k_rrf=self.k_rrf,
                 weights=[self.bm25_weight, self.dense_weight],
-                top_k=pool if mode == "hybrid_rerank" else top_k,
+                top_k=pool if mode in {"hybrid_rerank", "full"} else top_k,
             )
+            for item in fused:
+                item.bm25_rank = bm25_ranks.get(item.chunk.chunk_id)
+                item.dense_rank = dense_ranks.get(item.chunk.chunk_id)
+
             if mode == "hybrid":
                 return fused
             return self.reranker.rerank(query, fused, top_k=top_k)
