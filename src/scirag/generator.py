@@ -67,18 +67,23 @@ class ExtractiveGroundedSynthesizer:
         score_floor = best_score * self.min_relative_score
         selected_lines: list[str] = []
         used_cids: set[str] = set()
+        used_pmids: set[str] = set()
 
-        # First pass: prefer distinct chunks above relative relevance floor for multi-hop coverage.
+        # First pass: prefer distinct PMIDs & chunks above relative relevance floor for multi-study coverage.
         for sc, sent, cid in scored_sentences:
             if selected_lines and sc < score_floor:
                 continue
             s_toks = set(tokenize_biomedical(sent, include_subtokens=False, remove_stopwords=True))
             if any(len(s_toks & prev) / max(1, len(s_toks | prev)) > 0.72 for prev in seen_norms):
                 continue
+            pmid = cid.replace("PMID:", "").split("#", 1)[0]
+            if pmid in used_pmids and len(selected_lines) < min(self.max_claims, len(passages)):
+                continue
             if cid in used_cids and len(selected_lines) < min(self.max_claims, len(passages)):
                 continue
             seen_norms.append(s_toks)
             used_cids.add(cid)
+            used_pmids.add(pmid)
             clean_sent = sent.rstrip(".") + "."
             selected_lines.append(f"{clean_sent} [{cid}]")
             if len(selected_lines) >= self.max_claims:

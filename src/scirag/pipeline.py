@@ -22,8 +22,8 @@ class SciRAGPipeline:
         retriever: HybridRetriever | None = None,
         generator: AnswerGenerator | None = None,
         verifier: CitationVerifier | None = None,
-        max_chars: int = 520,
-        overlap_chars: int = 100,
+        max_chars: int = 900,
+        overlap_chars: int = 120,
     ) -> None:
         self.retriever = retriever or HybridRetriever()
         self.generator: AnswerGenerator = generator or ExtractiveGroundedSynthesizer()
@@ -40,8 +40,8 @@ class SciRAGPipeline:
         *,
         embedder: TextEmbedder | None = None,
         generator: AnswerGenerator | None = None,
-        max_chars: int = 520,
-        overlap_chars: int = 100,
+        max_chars: int = 900,
+        overlap_chars: int = 120,
     ) -> "SciRAGPipeline":
         """Create and index a pipeline from one or more corpus files or directories."""
         docs, chunks = ingest_corpus(paths, max_chars=max_chars, overlap_chars=overlap_chars)
@@ -89,12 +89,19 @@ class SciRAGPipeline:
         top_k: int = 5,
         mode: str = "hybrid_rerank",
         enable_gate: bool = True,
+        check_contradictions: bool = True,
     ) -> GroundedAnswer:
         """Execute retrieval, citation-constrained generation, and verification."""
         t0 = time.perf_counter()
         passages = self.retriever.retrieve(query_text, top_k=top_k, mode=mode)
         raw_answer = self.generator.generate(query_text, passages)
-        verdict = self.verifier.verify(query_text, raw_answer, passages, enable_gate=enable_gate)
+        verdict = self.verifier.verify(
+            query_text,
+            raw_answer,
+            passages,
+            enable_gate=enable_gate,
+            check_contradictions=check_contradictions,
+        )
 
         if verdict.abstained:
             final_answer = f"INSUFFICIENT_EVIDENCE: {verdict.abstention_reason or 'Evidence insufficient.'}"
@@ -120,4 +127,5 @@ class SciRAGPipeline:
             verification=verdict,
             mode=mode,
             latency_ms=round(latency_ms, 3),
+            contradictions=verdict.contradictions,
         )
