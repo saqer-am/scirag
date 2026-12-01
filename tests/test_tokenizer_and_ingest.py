@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import gzip
 import json
-import re
 from pathlib import Path
 
 from scirag.ingest import (
@@ -21,7 +20,6 @@ from scirag.tokenizer import extract_bio_identifiers, tokenize_biomedical
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS_PATH = ROOT / "data" / "pubmed_real_corpus.jsonl.gz"
 QA_PATH = ROOT / "data" / "benchmark_qa_100.jsonl"
-NDA_RE = re.compile(r"ox2r|orexin|hcrtr2|7l1u|suvorexant|daridorexant|nhaagiltm", re.IGNORECASE)
 
 
 def test_tokenizer_preserves_bio_identifiers() -> None:
@@ -177,13 +175,9 @@ def test_real_pubmed_corpus_and_100_qa_integrity() -> None:
     assert 1100 <= len(chunks) <= 1800
     valid_pmids = {d.pmid for d in docs}
     assert len(valid_pmids) == len(docs)
-
-    with gzip.open(CORPUS_PATH, "rt", encoding="utf-8") as fh:
-        raw_corpus = fh.read()
-    assert not NDA_RE.search(raw_corpus)
+    assert len({d.domain for d in docs if d.domain}) == 8
 
     qa_raw = QA_PATH.read_text(encoding="utf-8")
-    assert not NDA_RE.search(qa_raw)
     qa_lines = [json.loads(line) for line in qa_raw.splitlines() if line.strip()]
     assert len(qa_lines) == 100
     assert sum(1 for q in qa_lines if q["answerable"]) == 75

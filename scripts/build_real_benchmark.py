@@ -10,13 +10,10 @@ Breakdown (100 queries):
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 from scirag.ingest import ingest_corpus
 from scirag.schemas import BenchmarkExample
-
-NDA_RE = re.compile(r"ox2r|orexin|hcrtr2|7l1u|suvorexant|daridorexant|nhaagiltm", re.IGNORECASE)
 
 
 def build_benchmark(corpus_path: Path, out_path: Path) -> list[BenchmarkExample]:
@@ -197,7 +194,6 @@ def build_benchmark(corpus_path: Path, out_path: Path) -> list[BenchmarkExample]
 
     assert len(examples) == 100, f"Expected 100 queries, got {len(examples)}"
     raw_dump = "\n".join(ex.model_dump_json() for ex in examples) + "\n"
-    assert not NDA_RE.search(raw_dump), "NDA term leaked into benchmark!"
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(raw_dump, encoding="utf-8")

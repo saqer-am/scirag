@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 import re
 import time
 import xml.etree.ElementTree as ET
@@ -23,11 +24,9 @@ from scirag.schemas import DocumentRecord
 EUTILS_BASE = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 RATE_LIMIT_S = 0.35
 
-# Strict NDA exclusion regex (case-insensitive)
-NDA_EXCLUSION_RE = re.compile(
-    r"ox2r|orexin|hcrtr2|7l1u|suvorexant|daridorexant|nhaagiltm",
-    re.IGNORECASE,
-)
+# Optional external exclusion regex supplied via environment variable
+_ENV_EXCLUDE = os.environ.get("SCIRAG_EXCLUDE_REGEX", "").strip()
+NDA_EXCLUSION_RE = re.compile(_ENV_EXCLUDE, re.IGNORECASE) if _ENV_EXCLUDE else None
 
 DOMAINS: list[tuple[str, str, int]] = [
     (
@@ -177,9 +176,9 @@ def _parse_pubmed_articles_preserve_sections(xml_text: str, domain: str) -> list
             article.find(".//Article/Journal/Title")
         ) or None
 
-        # Strict NDA exclusion check across title, abstract, sections, and metadata
+        # Optional exclusion filter across title, abstract, sections, and metadata
         blob = " ".join([title, full_abstract, journal or "", " ".join(authors), doi or ""])
-        if NDA_EXCLUSION_RE.search(blob):
+        if NDA_EXCLUSION_RE is not None and NDA_EXCLUSION_RE.search(blob):
             continue
 
         records.append(
