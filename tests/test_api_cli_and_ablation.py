@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from scirag.api import HAS_FASTAPI, HTTPException, IngestRequest, QueryRequest, create_app
+from scirag.api import ClaimAuditRequest, HAS_FASTAPI, HTTPException, IngestRequest, QueryRequest, create_app
 from scirag.cli import main as cli_main
 from scirag.eval_harness import run_ablation_suite
 from scirag.neural_retrieval import transformers_available
@@ -43,9 +43,16 @@ class _AppClient:
     def get(self, path: str) -> Any:
         if self._client is not None:
             return self._client.get(path)
-        fn = self.app.routes_map[("GET", path)]
+        if ("GET", path) in self.app.routes_map:
+            fn = self.app.routes_map[("GET", path)]
+            args: tuple[Any, ...] = ()
+        elif path.startswith("/v1/documents/"):
+            fn = self.app.routes_map[("GET", "/v1/documents/{pmid}")]
+            args = (path.removeprefix("/v1/documents/"),)
+        else:
+            raise KeyError(path)
         try:
-            res = fn()
+            res = fn(*args)
         except HTTPException as exc:
             return _MockResp(status_code=exc.status_code, payload={"detail": exc.detail})
         if isinstance(res, str):
@@ -58,7 +65,12 @@ class _AppClient:
         if self._client is not None:
             return self._client.post(path, json=json)
         fn = self.app.routes_map[("POST", path)]
-        req_cls = QueryRequest if path == "/v1/query" else IngestRequest
+        if path == "/v1/query":
+            req_cls: Any = QueryRequest
+        elif path == "/v1/verify-claim":
+            req_cls = ClaimAuditRequest
+        else:
+            req_cls = IngestRequest
         try:
             req = req_cls(**json)
             res = fn(req)
@@ -138,6 +150,71 @@ def test_fastapi_ingest_pubmed_xml_and_evaluate() -> None:
     assert q.status_code == 200
     assert q.json()["abstained"] is False
     assert "2 nM" in q.json()["answer"]
+
+
+def test_document_detail_and_verify_claim_endpoints() -> None:
+    pipeline = SciRAGPipeline.from_corpus([CORPUS_PATH])
+    client = _AppClient(create_app(pipeline))
+
+    doc_resp = client.get("/v1/documents/36849494")
+    assert doc_resp.status_code == 200
+    doc = doc_resp.json()
+    assert doc["pmid"] == "36849494"
+    assert doc["year"] == 2023
+    assert "FLAURA" in doc["abstract"]
+    assert doc["pubmed_url"] == "https://pubmed.ncbi.nlm.nih.gov/36849494/"
+
+    doc_prefixed = client.get("/v1/documents/PMID:36849494")
+    assert doc_prefixed.status_code == 200
+    assert doc_prefixed.json()["title"] == doc["title"]
+
+    doc_missing = client.get("/v1/documents/00000000")
+    assert doc_missing.status_code == 404
+
+    false_claim_resp = client.post(
+        "/v1/verify-claim",
+        json={
+            "claim": "EGFR T790M is the most frequent acquired resistance mechanism (55%) to first-line osimertinib in the FLAURA trial.",
+            "pmid": "36849494",
+        },
+    )
+    assert false_claim_resp.status_code == 200
+    false_body = false_claim_resp.json()
+    assert false_body["label"] == "CONTRADICTED"
+    assert false_body["nli_contradiction"] >= 0.5
+    assert "55" in false_body["missing_identifiers"]
+    assert false_body["evidence_pmid"] == "36849494"
+
+    true_claim_resp = client.post(
+        "/v1/verify-claim",
+        json={
+            "claim": "No EGFR T790M-mediated acquired resistance is observed; most frequent resistance mechanisms are MET amplification (16%) and EGFR C797S mutations (6%).",
+            "pmid": "36849494",
+        },
+    )
+    assert true_claim_resp.status_code == 200
+    true_body = true_claim_resp.json()
+    assert true_body["label"] == "SUPPORTED"
+    assert true_body["nli_entailment"] >= 0.52
+    assert true_body["missing_identifiers"] == []
+
+    query_backed_resp = client.post(
+        "/v1/verify-claim",
+        json={
+            "claim": "Chloroacetamide 4 shows nanomolar potency and covalent inhibition against PfCLK3 targeting Cys368.",
+            "query": "PfCLK3 Cys368 covalent inhibitor compound 4",
+        },
+    )
+    assert query_backed_resp.status_code == 200
+    qb_body = query_backed_resp.json()
+    assert qb_body["label"] == "SUPPORTED"
+    assert qb_body["evidence_pmid"] == "39441986"
+
+    bad_pmid_verify = client.post(
+        "/v1/verify-claim",
+        json={"claim": "EGFR T790M test claim.", "pmid": "00000000"},
+    )
+    assert bad_pmid_verify.status_code == 404
 
 
 def test_cli_ask_ingest_and_benchmark(tmp_path: Path, capsys) -> None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Any, Callable, Literal
@@ -52,9 +53,11 @@ except ImportError:  # pragma: no cover - lightweight router fallback when fasta
 
 from scirag.eval_harness import DEFAULT_ABLATION_CONFIGS, evaluate_mode, load_benchmark
 from scirag.ingest import parse_europepmc_xml, parse_jsonl, parse_markdown, parse_pubmed_xml
-from scirag.nli_verifier import get_deberta_nli_scorer
+from scirag.nli_verifier import decompose_atomic_clauses, get_deberta_nli_scorer, heuristic_nli_probs
 from scirag.pipeline import SciRAGPipeline
-from scirag.schemas import BaseModel, DocumentRecord, EvalReport, Field, GroundedAnswer
+from scirag.schemas import BaseModel, DocumentChunk, DocumentRecord, EvalReport, Field, GroundedAnswer
+from scirag.tokenizer import extract_bio_identifiers, tokenize_biomedical
+from scirag.verifier import _SENT_WINDOW_RE, _extract_numbers, _normalize_id
 
 
 class QueryRequest(BaseModel):
@@ -76,6 +79,300 @@ class IngestResponse(BaseModel):
     ingested_chunks: int
     total_documents: int
     total_chunks: int
+
+
+class DocumentDetailResponse(BaseModel):
+    pmid: str
+    doi: str | None = None
+    title: str
+    authors: list[str] = Field(default_factory=list)
+    year: int | None = None
+    journal: str | None = None
+    domain: str | None = None
+    abstract: str = ""
+    sections: dict[str, str] = Field(default_factory=dict)
+    pubmed_url: str
+
+
+class ClaimAuditRequest(BaseModel):
+    claim: str = Field(..., min_length=2)
+    pmid: str | None = None
+    query: str | None = None
+
+
+class ClaimAuditResponse(BaseModel):
+    claim: str
+    label: str
+    verdict_banner: str
+    nli_entailment: float
+    nli_contradiction: float
+    nli_neutral: float
+    matched_identifiers: list[str] = Field(default_factory=list)
+    missing_identifiers: list[str] = Field(default_factory=list)
+    evidence_pmid: str | None = None
+    evidence_title: str | None = None
+    evidence_text: str = ""
+
+
+_CLAIM_NEGATION_RE = re.compile(r"\b(?:no|not|without|absent|absence|never|none|neither|failed)\b", re.IGNORECASE)
+
+
+def _strip_pmid_prefix(raw_pmid: str) -> str:
+    cleaned = raw_pmid.strip()
+    if cleaned.upper().startswith("PMID:"):
+        cleaned = cleaned[5:].strip()
+    if "#" in cleaned:
+        cleaned = cleaned.split("#", 1)[0].strip()
+    return cleaned
+
+
+def _build_candidate_premises(chunk_text: str, claim: str) -> list[str]:
+    text = chunk_text.strip()
+    if not text:
+        return []
+    sents = [s.strip() for s in _SENT_WINDOW_RE.split(text) if len(s.strip()) >= 12]
+    if len(sents) <= 1:
+        return [text]
+
+    c_toks = set(tokenize_biomedical(claim, include_subtokens=True, remove_stopwords=True))
+    c_ids = {_normalize_id(i) for i in extract_bio_identifiers(claim)}
+
+    scored: list[tuple[float, int, str]] = []
+    for idx, sent in enumerate(sents):
+        s_toks = set(tokenize_biomedical(sent, include_subtokens=True, remove_stopwords=True))
+        s_ids = {_normalize_id(i) for i in extract_bio_identifiers(sent)}
+        tok_ov = len(c_toks & s_toks) / max(1, len(c_toks)) if c_toks else 0.0
+        id_ov = len(c_ids & s_ids) / max(1, len(c_ids)) if c_ids else 0.0
+        scored.append((0.65 * tok_ov + 0.35 * id_ov, -idx, sent))
+    scored.sort(reverse=True)
+
+    top_indices = [-neg_idx for _, neg_idx, _ in scored[:3]]
+    candidates: list[str] = []
+    for idx in top_indices:
+        candidates.append(sents[idx])
+
+    if len(top_indices) >= 2:
+        pair_indices = sorted(top_indices[:2])
+        candidates.append(" ".join(sents[i] for i in pair_indices))
+    if top_indices[0] != 0:
+        candidates.append(f"{sents[0]} {sents[top_indices[0]]}")
+    if len(sents) >= 2 and top_indices[0] != 1:
+        pair_1 = sorted([1, top_indices[0]])
+        candidates.append(" ".join(sents[i] for i in pair_1))
+    candidates.append(text)
+
+    seen: set[str] = set()
+    unique: list[str] = []
+    for cand in candidates:
+        if cand not in seen:
+            seen.add(cand)
+            unique.append(cand)
+    return unique
+
+
+def _has_negation_conflict(
+    premise: str,
+    claim: str,
+    claim_ids: list[str],
+    missing_nums: list[str],
+) -> bool:
+    if _CLAIM_NEGATION_RE.search(claim):
+        return False
+    p_low = premise.lower()
+    for ident in claim_ids:
+        esc = re.escape(ident.lower())
+        if re.search(rf"\b(?:no|without|absence\s+of|lack\s+of)\s+(?:[a-z0-9-]+\s+){{0,3}}{esc}\b", p_low):
+            return True
+        if re.search(rf"\b{esc}\b[^.;]{{0,45}}\b(?:not\s+observed|absent|undetectable|negative)\b", p_low):
+            return True
+    if missing_nums and re.search(r"\b(?:no|not|without)\b", p_low) and _extract_numbers(premise):
+        return True
+    return False
+
+
+def _audit_single_claim(
+    pipe: SciRAGPipeline,
+    req: ClaimAuditRequest,
+) -> ClaimAuditResponse:
+    if not pipe.chunks:
+        raise HTTPException(status_code=400, detail="Corpus index is empty; ingest documents first.")
+
+    claim = req.claim.strip()
+    candidate_chunks: list[DocumentChunk] = []
+
+    if req.pmid is not None and req.pmid.strip():
+        target_pmid = _strip_pmid_prefix(req.pmid)
+        candidate_chunks = [c for c in pipe.chunks if _strip_pmid_prefix(c.pmid) == target_pmid]
+        if not candidate_chunks:
+            raise HTTPException(status_code=404, detail=f"Document PMID {target_pmid} not found.")
+        c_toks = set(tokenize_biomedical(claim, include_subtokens=True, remove_stopwords=True))
+        candidate_chunks.sort(
+            key=lambda ch: len(c_toks & set(tokenize_biomedical(ch.text, include_subtokens=True, remove_stopwords=True))),
+            reverse=True,
+        )
+        candidate_chunks = candidate_chunks[:4]
+    else:
+        search_query = (req.query or claim).strip()
+        passages = pipe.retriever.retrieve(search_query, top_k=5, mode="hybrid_rerank")
+        candidate_chunks = [p.chunk for p in passages]
+
+    if not candidate_chunks:
+        return ClaimAuditResponse(
+            claim=claim,
+            label="INSUFFICIENT_EVIDENCE",
+            verdict_banner="INSUFFICIENT EVIDENCE — No candidate passages retrieved from the corpus.",
+            nli_entailment=0.0,
+            nli_contradiction=0.0,
+            nli_neutral=1.0,
+            matched_identifiers=[],
+            missing_identifiers=extract_bio_identifiers(claim),
+            evidence_pmid=None,
+            evidence_title=None,
+            evidence_text="",
+        )
+
+    clauses = decompose_atomic_clauses(claim) or [claim]
+    nli_scorer = get_deberta_nli_scorer()
+    backend_tag = "DeBERTa-v3 NLI" if nli_scorer is not None else "Biomedical NLI"
+
+    all_premises: list[tuple[int, str]] = []
+    for c_idx, ch in enumerate(candidate_chunks):
+        for prem in _build_candidate_premises(ch.text, claim):
+            all_premises.append((c_idx, prem))
+
+    scored_rows: list[tuple[int, str, float, float, float]] = []
+    if nli_scorer is not None:
+        nli_pairs: list[tuple[str, str]] = []
+        meta_idx: list[tuple[int, str, int, int]] = []
+        for c_idx, prem in all_premises:
+            start = len(nli_pairs)
+            for cl in clauses:
+                nli_pairs.append((prem, cl))
+            end = len(nli_pairs)
+            meta_idx.append((c_idx, prem, start, end))
+        raw_probs = nli_scorer.score_pairs(nli_pairs)
+        for c_idx, prem, start, end in meta_idx:
+            slice_p = raw_probs[start:end]
+            p_ent = min(r[0] for r in slice_p)
+            p_neu = sum(r[1] for r in slice_p) / len(slice_p)
+            p_con = max(r[2] for r in slice_p)
+            scored_rows.append((c_idx, prem, float(p_ent), float(p_neu), float(p_con)))
+    else:
+        for c_idx, prem in all_premises:
+            clause_probs = [heuristic_nli_probs(prem, cl) for cl in clauses]
+            p_ent = min(r[0] for r in clause_probs)
+            p_neu = sum(r[1] for r in clause_probs) / len(clause_probs)
+            p_con = max(r[2] for r in clause_probs)
+            scored_rows.append((c_idx, prem, float(p_ent), float(p_neu), float(p_con)))
+
+    # Evaluate per-chunk grounding so a direct entailing sentence in a chunk isn't overridden
+    # by an unrelated background sentence from the same chunk.
+    chunk_summaries: list[tuple[int, str, float, float, float, list[str], list[str], bool]] = []
+    claim_ids = extract_bio_identifiers(claim)
+    claim_nums = _extract_numbers(claim)
+
+    for c_idx, ch in enumerate(candidate_chunks):
+        rows_for_chunk = [r for r in scored_rows if r[0] == c_idx]
+        evidence_full = f"{ch.title}. {ch.text}"
+        ev_ids = {_normalize_id(i) for i in extract_bio_identifiers(evidence_full)}
+        ev_ids.update(_normalize_id(i) for i in ch.bio_entities)
+        ev_toks_exact = set(tokenize_biomedical(evidence_full, include_subtokens=False, remove_stopwords=True))
+
+        matched_ids: list[str] = []
+        missing_ids: list[str] = []
+        for ident in claim_ids:
+            low = _normalize_id(ident)
+            if low in ev_ids or low in ev_toks_exact:
+                matched_ids.append(ident)
+            else:
+                missing_ids.append(ident)
+
+        ev_nums = _extract_numbers(ch.text)
+        missing_nums = sorted(claim_nums - ev_nums)
+        all_missing = missing_ids + missing_nums
+
+        best_ent_row = max(rows_for_chunk, key=lambda r: (r[2], -r[4]))
+        best_con_row = max(rows_for_chunk, key=lambda r: (r[4], -r[2]))
+
+        if not all_missing and best_ent_row[2] >= 0.65:
+            chosen = best_ent_row
+            is_supported = True
+        elif best_con_row[4] >= 0.50:
+            chosen = best_con_row
+            is_supported = False
+        elif best_ent_row[2] >= best_con_row[4]:
+            chosen = best_ent_row
+            is_supported = (not all_missing) and (chosen[2] >= 0.52)
+        else:
+            chosen = best_con_row
+            is_supported = False
+
+        chunk_summaries.append(
+            (
+                c_idx,
+                chosen[1],
+                chosen[2],
+                chosen[3],
+                chosen[4],
+                matched_ids,
+                all_missing,
+                is_supported,
+            )
+        )
+
+    winner = max(
+        chunk_summaries,
+        key=lambda item: (
+            1 if item[7] else 0,
+            max(item[2], item[4]),
+            -item[0],
+        ),
+    )
+    best_c_idx, best_prem, nli_entail, nli_neutral, nli_contra, matched_ids, all_missing, _ = winner
+    best_chunk = candidate_chunks[best_c_idx]
+    missing_nums = sorted(claim_nums - _extract_numbers(best_chunk.text))
+
+    if nli_scorer is None and _has_negation_conflict(best_chunk.text, claim, claim_ids, missing_nums):
+        nli_contra = max(nli_contra, 0.78)
+        nli_entail = min(nli_entail, 0.14)
+        nli_neutral = max(0.0, 1.0 - nli_contra - nli_entail)
+
+    if nli_contra >= 0.50 or (nli_contra > nli_entail and nli_contra >= 0.45):
+        label = "CONTRADICTED"
+        verdict_banner = (
+            f"CONTRADICTED by PMID:{best_chunk.pmid} ({backend_tag} contradiction {(nli_contra * 100):.0f}%)"
+        )
+        if all_missing:
+            verdict_banner += f" · ungrounded: {', '.join(all_missing)}"
+    elif not all_missing and nli_entail >= 0.52:
+        label = "SUPPORTED"
+        verdict_banner = (
+            f"SUPPORTED by PMID:{best_chunk.pmid} ({backend_tag} entailment {(nli_entail * 100):.0f}%)"
+        )
+    else:
+        label = "UNVERIFIED"
+        if all_missing:
+            verdict_banner = (
+                f"UNVERIFIED against PMID:{best_chunk.pmid} — ungrounded identifier(s)/value(s): {', '.join(all_missing)}"
+            )
+        else:
+            verdict_banner = (
+                f"UNVERIFIED against PMID:{best_chunk.pmid} — insufficient entailment ({(nli_entail * 100):.0f}%)"
+            )
+
+    return ClaimAuditResponse(
+        claim=claim,
+        label=label,
+        verdict_banner=verdict_banner,
+        nli_entailment=round(float(nli_entail), 4),
+        nli_contradiction=round(float(nli_contra), 4),
+        nli_neutral=round(float(nli_neutral), 4),
+        matched_identifiers=matched_ids,
+        missing_identifiers=all_missing,
+        evidence_pmid=best_chunk.pmid,
+        evidence_title=best_chunk.title,
+        evidence_text=best_chunk.text,
+    )
 
 
 def _repo_root() -> Path:
@@ -203,6 +500,31 @@ def create_app(pipeline: SciRAGPipeline | None = None) -> FastAPI:
             mode=req.mode,
             enable_gate=req.enable_gate,
         )
+
+    @app.get("/v1/documents/{pmid}", response_model=DocumentDetailResponse)
+    def get_document_endpoint(pmid: str) -> DocumentDetailResponse:
+        pipe: SciRAGPipeline = app.state.pipeline
+        target_pmid = _strip_pmid_prefix(pmid)
+        for doc in pipe.documents:
+            if _strip_pmid_prefix(doc.pmid) == target_pmid:
+                return DocumentDetailResponse(
+                    pmid=doc.pmid,
+                    doi=doc.doi,
+                    title=doc.title,
+                    authors=doc.authors,
+                    year=doc.year,
+                    journal=doc.journal,
+                    domain=doc.domain,
+                    abstract=doc.abstract,
+                    sections=doc.sections,
+                    pubmed_url=f"https://pubmed.ncbi.nlm.nih.gov/{doc.pmid}/",
+                )
+        raise HTTPException(status_code=404, detail=f"Document PMID {target_pmid} not found.")
+
+    @app.post("/v1/verify-claim", response_model=ClaimAuditResponse)
+    def verify_claim_endpoint(req: ClaimAuditRequest) -> ClaimAuditResponse:
+        pipe: SciRAGPipeline = app.state.pipeline
+        return _audit_single_claim(pipe, req)
 
     @app.get("/v1/evaluate", response_model=list[EvalReport])
     def evaluate_endpoint() -> list[EvalReport]:
