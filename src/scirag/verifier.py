@@ -17,6 +17,15 @@ from scirag.tokenizer import extract_bio_identifiers, tokenize_biomedical
 
 _CITATION_RE = re.compile(r"\[((?:PMID:)?[^\]#]+#c_\d+)\]")
 _ANY_BRACKET_CITE_RE = re.compile(r"\[[^\]]*PMID:[^\]]*\]")
+_SENT_WINDOW_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\[])")
+_DRUG_OR_ENTITY_SUFFIX_RE = re.compile(
+    r"\b[a-z]{3,}(?:mab|nib|parib|glutide|ciclib|zomib|platin|rubicin|coplan|statin|grelor|flozin)\b",
+    re.IGNORECASE,
+)
+_DISEASE_ANCHOR_RE = re.compile(
+    r"\b(?:glioblastoma|myeloma|alzheimer|tauopathy|dementia|cirrhosis|melanoma|amyloidosis|sleep\s+apnea)\b",
+    re.IGNORECASE,
+)
 
 # Generic question scaffolding words excluded when measuring query content coverage.
 _QUERY_SCAFFOLD_WORDS: frozenset[str] = frozenset(
@@ -229,6 +238,24 @@ def _extract_numbers(text: str) -> set[str]:
     return nums
 
 
+def _select_premise_window(cited_text: str, hypothesis: str, max_sents: int = 1) -> str:
+    """Select the top-matching sentence(s) inside ``cited_text`` for focused NLI scoring."""
+    sents = [s.strip() for s in _SENT_WINDOW_RE.split(cited_text.strip()) if len(s.strip()) >= 12]
+    if len(sents) <= max_sents:
+        return cited_text
+    h_toks = set(tokenize_biomedical(hypothesis, include_subtokens=True, remove_stopwords=True))
+    if not h_toks:
+        return " ".join(sents[:max_sents])
+    scored: list[tuple[float, int, str]] = []
+    for idx, s in enumerate(sents):
+        s_toks = set(tokenize_biomedical(s, include_subtokens=True, remove_stopwords=True))
+        ov = len(h_toks & s_toks) / max(1, len(h_toks))
+        scored.append((ov, -idx, s))
+    scored.sort(reverse=True)
+    chosen_indices = sorted(-neg_idx for _, neg_idx, _ in scored[:max_sents])
+    return " ".join(sents[i] for i in chosen_indices)
+
+
 class CitationVerifier:
     """Audits atomic claims via DeBERTa-v3 NLI, entity/numeric grounding, contradiction detection, and conformal abstention."""
 
@@ -267,7 +294,7 @@ class CitationVerifier:
         top = passages[0]
         top_conf = float(top.score)
 
-        top_passages = passages[:5]
+        top_passages = passages[:8]
         ev_texts = [f"{p.chunk.title} {p.chunk.text}" for p in top_passages]
         combined_ev = " ".join(ev_texts)
 
@@ -292,7 +319,19 @@ class CitationVerifier:
                 top_conf,
             )
 
-        # 2) Explicit ungrounded/unpublished regulatory premise trap check
+        # 2) Named drug-suffix / specific disease anchor check against top-8 evidence
+        top8_ev = combined_ev.lower()
+        for rx in (_DRUG_OR_ENTITY_SUFFIX_RE, _DISEASE_ANCHOR_RE):
+            for m in rx.finditer(query):
+                term = m.group(0).lower()
+                if term not in top8_ev:
+                    return (
+                        True,
+                        f"Query references out-of-corpus therapeutic/disease entity '{m.group(0)}'.",
+                        top_conf,
+                    )
+
+        # 3) Explicit ungrounded/unpublished regulatory premise trap check
         q_lower = query.lower()
         for premise_kw in ("unpublished", "secret phase", "internal dossier", "fda approval date"):
             if premise_kw in q_lower and premise_kw not in combined_ev.lower():
@@ -302,7 +341,7 @@ class CitationVerifier:
                     top_conf,
                 )
 
-        # 3) Salient content-word coverage across top-5 passages (relaxed when neural dense similarity is strong)
+        # 4) Salient content-word coverage across top-5 passages (relaxed when neural dense similarity is strong)
         q_tokens = tokenize_biomedical(query, include_subtokens=False, remove_stopwords=True)
         salient_q = [t for t in q_tokens if t not in _QUERY_SCAFFOLD_WORDS and len(t) >= 3]
         dense_sim = float(top.channel_scores.get("dense", 0.0))
@@ -402,7 +441,8 @@ class CitationVerifier:
             clauses = decompose_atomic_clauses(claim_body)
             start_idx = len(nli_batch_pairs)
             for cl in clauses:
-                nli_batch_pairs.append((cited_text, cl))
+                premise_win = _select_premise_window(cited_text, cl, max_sents=1)
+                nli_batch_pairs.append((premise_win, cl))
             end_idx = len(nli_batch_pairs)
             nli_slice_map.append((start_idx, end_idx))
 

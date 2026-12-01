@@ -1,39 +1,40 @@
 [
   {
-    "mode": "Dense-Only",
-    "total_queries": 60,
-    "answerable_queries": 45,
-    "unanswerable_queries": 15,
-    "recall_at_5": 1.0,
-    "mrr_at_10": 0.9778,
-    "ndcg_at_10": 0.9738,
-    "citation_precision": 0.6075,
-    "hallucination_rate": 0.3925,
+    "mode": "BM25-Only",
+    "total_queries": 100,
+    "answerable_queries": 75,
+    "unanswerable_queries": 25,
+    "recall_at_5": 0.9089,
+    "mrr_at_10": 0.9068,
+    "ndcg_at_10": 0.8932,
+    "citation_precision": 0.506,
+    "hallucination_rate": 0.494,
     "abstention_f1": 0.0,
     "abstention_precision": 0.0,
     "abstention_recall": 0.0,
-    "mean_latency_ms": 6.09,
+    "mean_latency_ms": 8.36,
+    "contradiction_detection_rate": 0.0,
     "per_category": {
-      "direct": {
+      "paraphrase_semantic": {
+        "count": 30.0,
+        "recall_at_5": 0.8611,
+        "mrr_at_10": 0.8325,
+        "abstention_rate": 0.0
+      },
+      "exact_id_disambiguation": {
+        "count": 30.0,
+        "recall_at_5": 0.9833,
+        "mrr_at_10": 0.9567,
+        "abstention_rate": 0.0
+      },
+      "clinical_contradiction": {
         "count": 15.0,
-        "recall_at_5": 1.0,
-        "mrr_at_10": 1.0,
-        "abstention_rate": 0.0
-      },
-      "lookalike_trap": {
-        "count": 17.0,
-        "recall_at_5": 1.0,
-        "mrr_at_10": 0.9706,
-        "abstention_rate": 0.0
-      },
-      "multihop_paraphrase": {
-        "count": 13.0,
-        "recall_at_5": 1.0,
-        "mrr_at_10": 0.9615,
+        "recall_at_5": 0.8556,
+        "mrr_at_10": 0.9556,
         "abstention_rate": 0.0
       },
       "unanswerable_trap": {
-        "count": 15.0,
+        "count": 25.0,
         "recall_at_5": 0.0,
         "mrr_at_10": 0.0,
         "abstention_rate": 0.0
@@ -41,40 +42,41 @@
     }
   },
   {
-    "mode": "BM25-Only",
-    "total_queries": 60,
-    "answerable_queries": 45,
-    "unanswerable_queries": 15,
-    "recall_at_5": 0.9944,
-    "mrr_at_10": 0.9889,
-    "ndcg_at_10": 0.9782,
-    "citation_precision": 0.6132,
-    "hallucination_rate": 0.3868,
+    "mode": "PubMedBERT Dense-Only",
+    "total_queries": 100,
+    "answerable_queries": 75,
+    "unanswerable_queries": 25,
+    "recall_at_5": 0.8333,
+    "mrr_at_10": 0.7463,
+    "ndcg_at_10": 0.7493,
+    "citation_precision": 0.4229,
+    "hallucination_rate": 0.5771,
     "abstention_f1": 0.0,
     "abstention_precision": 0.0,
     "abstention_recall": 0.0,
-    "mean_latency_ms": 2.53,
+    "mean_latency_ms": 30.04,
+    "contradiction_detection_rate": 0.0,
     "per_category": {
-      "direct": {
+      "paraphrase_semantic": {
+        "count": 30.0,
+        "recall_at_5": 0.8444,
+        "mrr_at_10": 0.6997,
+        "abstention_rate": 0.0
+      },
+      "exact_id_disambiguation": {
+        "count": 30.0,
+        "recall_at_5": 0.85,
+        "mrr_at_10": 0.7272,
+        "abstention_rate": 0.0
+      },
+      "clinical_contradiction": {
         "count": 15.0,
-        "recall_at_5": 1.0,
-        "mrr_at_10": 1.0,
-        "abstention_rate": 0.0
-      },
-      "lookalike_trap": {
-        "count": 17.0,
-        "recall_at_5": 1.0,
-        "mrr_at_10": 1.0,
-        "abstention_rate": 0.0
-      },
-      "multihop_paraphrase": {
-        "count": 13.0,
-        "recall_at_5": 0.9808,
-        "mrr_at_10": 0.9615,
+        "recall_at_5": 0.7778,
+        "mrr_at_10": 0.8778,
         "abstention_rate": 0.0
       },
       "unanswerable_trap": {
-        "count": 15.0,
+        "count": 25.0,
         "recall_at_5": 0.0,
         "mrr_at_10": 0.0,
         "abstention_rate": 0.0
@@ -83,39 +85,40 @@
   },
   {
     "mode": "Hybrid RRF",
-    "total_queries": 60,
-    "answerable_queries": 45,
-    "unanswerable_queries": 15,
-    "recall_at_5": 0.9944,
-    "mrr_at_10": 0.9889,
-    "ndcg_at_10": 0.9817,
-    "citation_precision": 0.619,
-    "hallucination_rate": 0.381,
+    "total_queries": 100,
+    "answerable_queries": 75,
+    "unanswerable_queries": 25,
+    "recall_at_5": 0.94,
+    "mrr_at_10": 0.8907,
+    "ndcg_at_10": 0.8816,
+    "citation_precision": 0.4798,
+    "hallucination_rate": 0.5202,
     "abstention_f1": 0.0,
     "abstention_precision": 0.0,
     "abstention_recall": 0.0,
-    "mean_latency_ms": 7.12,
+    "mean_latency_ms": 30.84,
+    "contradiction_detection_rate": 0.0,
     "per_category": {
-      "direct": {
+      "paraphrase_semantic": {
+        "count": 30.0,
+        "recall_at_5": 0.9111,
+        "mrr_at_10": 0.8133,
+        "abstention_rate": 0.0
+      },
+      "exact_id_disambiguation": {
+        "count": 30.0,
+        "recall_at_5": 0.9833,
+        "mrr_at_10": 0.9467,
+        "abstention_rate": 0.0
+      },
+      "clinical_contradiction": {
         "count": 15.0,
-        "recall_at_5": 1.0,
-        "mrr_at_10": 1.0,
-        "abstention_rate": 0.0
-      },
-      "lookalike_trap": {
-        "count": 17.0,
-        "recall_at_5": 1.0,
-        "mrr_at_10": 1.0,
-        "abstention_rate": 0.0
-      },
-      "multihop_paraphrase": {
-        "count": 13.0,
-        "recall_at_5": 0.9808,
-        "mrr_at_10": 0.9615,
+        "recall_at_5": 0.9111,
+        "mrr_at_10": 0.9333,
         "abstention_rate": 0.0
       },
       "unanswerable_trap": {
-        "count": 15.0,
+        "count": 25.0,
         "recall_at_5": 0.0,
         "mrr_at_10": 0.0,
         "abstention_rate": 0.0
@@ -123,40 +126,83 @@
     }
   },
   {
-    "mode": "Hybrid RRF + Reranker + Gate",
-    "total_queries": 60,
-    "answerable_queries": 45,
-    "unanswerable_queries": 15,
-    "recall_at_5": 0.9944,
-    "mrr_at_10": 0.9889,
-    "ndcg_at_10": 0.9817,
-    "citation_precision": 0.7975,
-    "hallucination_rate": 0.2025,
-    "abstention_f1": 1.0,
-    "abstention_precision": 1.0,
-    "abstention_recall": 1.0,
-    "mean_latency_ms": 27.42,
+    "mode": "Hybrid RRF + MaxSim + MiniLM",
+    "total_queries": 100,
+    "answerable_queries": 75,
+    "unanswerable_queries": 25,
+    "recall_at_5": 0.9267,
+    "mrr_at_10": 0.9153,
+    "ndcg_at_10": 0.8949,
+    "citation_precision": 0.4979,
+    "hallucination_rate": 0.5021,
+    "abstention_f1": 0.0,
+    "abstention_precision": 0.0,
+    "abstention_recall": 0.0,
+    "mean_latency_ms": 298.6,
+    "contradiction_detection_rate": 0.0,
     "per_category": {
-      "direct": {
+      "paraphrase_semantic": {
+        "count": 30.0,
+        "recall_at_5": 0.8944,
+        "mrr_at_10": 0.8806,
+        "abstention_rate": 0.0
+      },
+      "exact_id_disambiguation": {
+        "count": 30.0,
+        "recall_at_5": 0.9833,
+        "mrr_at_10": 0.9467,
+        "abstention_rate": 0.0
+      },
+      "clinical_contradiction": {
         "count": 15.0,
-        "recall_at_5": 1.0,
-        "mrr_at_10": 1.0,
-        "abstention_rate": 0.0
-      },
-      "lookalike_trap": {
-        "count": 17.0,
-        "recall_at_5": 1.0,
-        "mrr_at_10": 1.0,
-        "abstention_rate": 0.0
-      },
-      "multihop_paraphrase": {
-        "count": 13.0,
-        "recall_at_5": 0.9808,
-        "mrr_at_10": 0.9615,
+        "recall_at_5": 0.8778,
+        "mrr_at_10": 0.9222,
         "abstention_rate": 0.0
       },
       "unanswerable_trap": {
+        "count": 25.0,
+        "recall_at_5": 0.0,
+        "mrr_at_10": 0.0,
+        "abstention_rate": 0.0
+      }
+    }
+  },
+  {
+    "mode": "Full Pipeline (+ DeBERTa NLI + Gate)",
+    "total_queries": 100,
+    "answerable_queries": 75,
+    "unanswerable_queries": 25,
+    "recall_at_5": 0.9267,
+    "mrr_at_10": 0.9153,
+    "ndcg_at_10": 0.8949,
+    "citation_precision": 0.6988,
+    "hallucination_rate": 0.3012,
+    "abstention_f1": 0.9259,
+    "abstention_precision": 0.8621,
+    "abstention_recall": 1.0,
+    "mean_latency_ms": 209.57,
+    "contradiction_detection_rate": 0.2,
+    "per_category": {
+      "paraphrase_semantic": {
+        "count": 30.0,
+        "recall_at_5": 0.8944,
+        "mrr_at_10": 0.8806,
+        "abstention_rate": 0.0
+      },
+      "exact_id_disambiguation": {
+        "count": 30.0,
+        "recall_at_5": 0.9833,
+        "mrr_at_10": 0.9467,
+        "abstention_rate": 0.0667
+      },
+      "clinical_contradiction": {
         "count": 15.0,
+        "recall_at_5": 0.8778,
+        "mrr_at_10": 0.9222,
+        "abstention_rate": 0.1333
+      },
+      "unanswerable_trap": {
+        "count": 25.0,
         "recall_at_5": 0.0,
         "mrr_at_10": 0.0,
         "abstention_rate": 1.0

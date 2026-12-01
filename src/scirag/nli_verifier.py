@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 NLI_MODEL_ID = "cross-encoder/nli-deberta-v3-small"
 _NLI_SINGLETON: "DeBERTaNLIScorer | None" = None
 
-_CLAUSE_SPLIT_RE = re.compile(r"(?<=[.;!?])\s+(?=[A-Z0-9(\[])|,\s+(?:whereas|while|although|however|but)\s+", re.IGNORECASE)
+_CLAUSE_SPLIT_RE = re.compile(r",\s+(?:whereas|while|although|however)\s+", re.IGNORECASE)
 _SENT_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\[])")
 
 _POSITIVE_OUTCOME_RE = re.compile(

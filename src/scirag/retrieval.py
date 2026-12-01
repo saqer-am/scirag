@@ -373,6 +373,7 @@ class CrossEncoderReranker:
         self.use_neural = use_neural
         self._cross_encoder: MiniLMCrossEncoder | None = None
         self._token_embedder: PubMedBERTEmbedder | None = None
+        self._doc_tok_cache: dict[str, tuple[list[str], np.ndarray]] = {}
 
     def _ensure_neural(self) -> tuple[MiniLMCrossEncoder | None, PubMedBERTEmbedder | None]:
         if not self.use_neural:
@@ -410,6 +411,7 @@ class CrossEncoderReranker:
         *,
         dense_sim: float | None = None,
         rrf_norm: float = 0.0,
+        bm25_norm: float = 0.0,
         minilm_score: float | None = None,
         maxsim_score: float | None = None,
     ) -> float:
@@ -459,26 +461,28 @@ class CrossEncoderReranker:
 
         if minilm_score is not None:
             score = (
-                0.34 * minilm_score
-                + 0.22 * maxsim_score
+                0.10 * minilm_score
+                + 0.14 * maxsim_score
                 + 0.22 * id_recall
-                + 0.10 * lex_recall
-                + 0.06 * bigram_score
-                + 0.06 * rrf_norm
+                + 0.24 * bm25_norm
+                + 0.40 * rrf_norm
+                + 0.08 * max(0.0, dense_sim)
+                + 0.06 * lex_recall
+                + 0.04 * bigram_score
                 + 0.04 * num_score
-                + 0.06 * max(0.0, dense_sim)
                 + sec_prior
                 - missing_penalty
             )
         else:
             score = (
-                0.30 * id_recall
-                + 0.22 * lex_recall
+                0.28 * id_recall
+                + 0.20 * lex_recall
                 + 0.14 * maxsim_score
-                + 0.11 * bigram_score
-                + 0.07 * density_score
+                + 0.14 * bm25_norm
+                + 0.10 * bigram_score
+                + 0.06 * density_score
                 + 0.04 * num_score
-                + 0.16 * max(0.0, dense_sim)
+                + 0.14 * max(0.0, dense_sim)
                 + 0.08 * rrf_norm
                 + sec_prior
                 - missing_penalty
@@ -497,6 +501,7 @@ class CrossEncoderReranker:
             return []
 
         max_rrf = max((c.channel_scores.get("rrf", c.score) for c in candidates), default=1.0) or 1.0
+        max_bm25 = max((c.channel_scores.get("bm25", 0.0) for c in candidates), default=1.0) or 1.0
         dense_lookup: dict[str, float] = {}
         if self.dense_index is not None and self.dense_index.chunks:
             sims = self.dense_index.score_all(query)
@@ -518,20 +523,51 @@ class CrossEncoderReranker:
         for pre_rank, (cand, doc_text, ml_score) in enumerate(zip(candidates, doc_texts, minilm_scores), start=1):
             rrf_val = cand.channel_scores.get("rrf", cand.score)
             rrf_norm = rrf_val / max_rrf if max_rrf > 0 else 0.0
+            bm25_val = cand.channel_scores.get("bm25", 0.0)
+            bm25_norm = bm25_val / max_bm25 if max_bm25 > 0 else 0.0
             d_sim = dense_lookup.get(cand.chunk.chunk_id, cand.channel_scores.get("dense"))
 
-            maxsim_sc, matched_toks = compute_colbert_maxsim(
-                query,
-                doc_text,
-                embedder=tok_emb,
-                query_token_cache=q_tok_cache,
-            )
+            if tok_emb is not None:
+                d_tok_cache = self._doc_tok_cache.get(cand.chunk.chunk_id)
+                if d_tok_cache is None:
+                    d_tok_cache = tok_emb.encode_tokens(doc_text, max_length=256)
+                    self._doc_tok_cache[cand.chunk.chunk_id] = d_tok_cache
+                q_toks, q_vecs = q_tok_cache  # type: ignore[misc]
+                d_toks, d_vecs = d_tok_cache
+                if len(q_toks) > 0 and len(d_toks) > 0:
+                    sim_mat = q_vecs @ d_vecs.T
+                    max_q = sim_mat.max(axis=1)
+                    best_d = sim_mat.argmax(axis=1)
+                    maxsim_sc = float(max(0.0, min(1.0, float(np.mean(max_q)))))
+                    matched_toks: list[str] = []
+                    seen_hl: set[str] = set()
+                    for qi in np.argsort(-max_q):
+                        qt = q_toks[int(qi)]
+                        dt = d_toks[int(best_d[int(qi)])]
+                        if len(qt) < 3 or not any(ch.isalnum() for ch in qt) or float(max_q[int(qi)]) < 0.58:
+                            continue
+                        lbl = dt if qt.lower() == dt.lower() else f"{qt}~{dt}"
+                        if lbl.lower() not in seen_hl:
+                            seen_hl.add(lbl.lower())
+                            matched_toks.append(lbl)
+                        if len(matched_toks) >= 6:
+                            break
+                else:
+                    maxsim_sc, matched_toks = 0.0, []
+            else:
+                maxsim_sc, matched_toks = compute_colbert_maxsim(
+                    query,
+                    doc_text,
+                    embedder=None,
+                    query_token_cache=None,
+                )
 
             r_score = self.score_pair(
                 query,
                 cand,
                 dense_sim=d_sim,
                 rrf_norm=rrf_norm,
+                bm25_norm=bm25_norm,
                 minilm_score=ml_score,
                 maxsim_score=maxsim_sc,
             )
@@ -564,8 +600,7 @@ class CrossEncoderReranker:
         scored.sort(key=lambda item: item[0], reverse=True)
         reranked: list[RetrievedPassage] = []
         for rank_idx, (_, item) in enumerate(scored[:top_k], start=1):
-            baseline_rank = item.rank
-            delta = baseline_rank - rank_idx
+            delta = item.rank - rank_idx
             reranked.append(
                 RetrievedPassage(
                     chunk=item.chunk,
@@ -590,9 +625,9 @@ class HybridRetriever:
     def __init__(
         self,
         *,
-        bm25_weight: float = 1.05,
-        dense_weight: float = 1.05,
-        k_rrf: int = 60,
+        bm25_weight: float = 1.60,
+        dense_weight: float = 0.80,
+        k_rrf: int = 45,
         n_components: int = 128,
         embedder: TextEmbedder | None = None,
         use_neural: Literal["auto", "always", "never"] = "auto",
@@ -620,7 +655,7 @@ class HybridRetriever:
         *,
         top_k: int = 5,
         mode: str = "hybrid_rerank",
-        candidate_pool: int = 25,
+        candidate_pool: int = 30,
     ) -> list[RetrievedPassage]:
         """Retrieve ranked passages using ``dense``, ``bm25``, ``hybrid``, or ``hybrid_rerank``."""
         if mode == "dense":
@@ -647,5 +682,6 @@ class HybridRetriever:
 
             if mode == "hybrid":
                 return fused
-            return self.reranker.rerank(query, fused, top_k=top_k)
+            rerank_pool = max(top_k, 12)
+            return self.reranker.rerank(query, fused[:rerank_pool], top_k=top_k)
         raise ValueError(f"Unsupported retrieval mode: {mode!r}")

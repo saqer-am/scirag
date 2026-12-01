@@ -16,8 +16,8 @@ from scirag.pipeline import SciRAGPipeline
 def _default_data_paths() -> tuple[Path, Path]:
     root = Path(__file__).resolve().parents[2]
     return (
-        root / "data" / "corpus_sample" / "biomed_corpus_40.jsonl",
-        root / "data" / "benchmark_qa_60.jsonl",
+        root / "data" / "pubmed_real_corpus.jsonl.gz",
+        root / "data" / "benchmark_qa_100.jsonl",
     )
 
 
@@ -33,13 +33,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_ask = sub.add_parser("ask", help="Query the biomedical RAG pipeline.")
     p_ask.add_argument("query", help="Biomedical question.")
-    p_ask.add_argument("--corpus", nargs="+", default=None, help="Corpus path(s). Defaults to sample 40-doc corpus.")
+    p_ask.add_argument("--corpus", nargs="+", default=None, help="Corpus path(s). Defaults to 512-article real PubMed corpus.")
     p_ask.add_argument("--mode", choices=["dense", "bm25", "hybrid", "hybrid_rerank"], default="hybrid_rerank")
     p_ask.add_argument("--top-k", type=int, default=5)
-    p_ask.add_argument("--no-gate", action="store_true", help="Disable deterministic abstention gate.")
+    p_ask.add_argument("--no-gate", action="store_true", help="Disable conformal abstention gate.")
     p_ask.add_argument("--json", action="store_true", dest="as_json", help="Print full JSON response.")
 
-    p_bench = sub.add_parser("benchmark", help="Run 4-mode ablation suite on the 60-query benchmark.")
+    p_bench = sub.add_parser("benchmark", help="Run 5-mode ablation suite on the 100-query real PubMed benchmark.")
     p_bench.add_argument("--corpus", nargs="+", default=None, help="Corpus path(s).")
     p_bench.add_argument("--qa", default=None, help="Benchmark QA JSONL path.")
     p_bench.add_argument("--out-dir", default="benchmarks", help="Output directory for JSON and SVG.")

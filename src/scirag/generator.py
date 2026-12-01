@@ -48,6 +48,8 @@ class ExtractiveGroundedSynthesizer:
         for rank_idx, passage in enumerate(passages[:5], start=1):
             rank_bonus = 1.0 / (1.0 + 0.40 * (rank_idx - 1))
             for sent in _split_sentences(passage.chunk.text):
+                if sent.lstrip().startswith("(Funded by") or sent.lstrip().startswith("Clinical Trial Registration"):
+                    continue
                 s_tokens = set(tokenize_biomedical(sent, include_subtokens=True, remove_stopwords=True))
                 if not s_tokens:
                     continue

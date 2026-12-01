@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="444" viewBox="0 0 960 444">
+<rect width="100%" height="100%" fill="#0f172a" rx="12"/>
+<text x="480" y="30" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700">Rank-Shift Diagnostic: Gold PMID Rank Across Retrieval Stages (Lower = Better)</text>
+<text x="480" y="50" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11">BM25 vs PubMedBERT Dense vs Hybrid RRF vs Stage-3 ColBERT MaxSim + MiniLM Reranker</text>
+<text x="32" y="76" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">Query ID</text>
+<text x="220" y="76" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">BM25</text>
+<text x="340" y="76" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">PubMedBERT</text>
+<text x="480" y="76" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">Hybrid RRF</text>
+<text x="630" y="76" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">Stage-3 Rerank</text>
+<text x="800" y="76" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">Best ΔRank</text>
+<line x1="28" y1="86" x2="932" y2="86" stroke="#1e293b" stroke-width="1"/>
+<text x="32" y="104" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11">Q_PARA_01</text>
+<text x="220" y="104" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="340" y="104" fill="#38bdf8" font-family="Consolas, monospace" font-size="11">#3</text>
+<text x="480" y="104" fill="#818cf8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="630" y="104" fill="#34d399" font-family="Consolas, monospace" font-size="11" font-weight="700">#1</text>
+<text x="800" y="104" fill="#10b981" font-family="Consolas, monospace" font-size="11" font-weight="700">+2</text>
+<line x1="28" y1="118" x2="932" y2="118" stroke="#1e293b" stroke-width="1"/>
+<text x="32" y="136" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11">Q_PARA_02</text>
+<text x="220" y="136" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="340" y="136" fill="#38bdf8" font-family="Consolas, monospace" font-size="11">#2</text>
+<text x="480" y="136" fill="#818cf8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="630" y="136" fill="#34d399" font-family="Consolas, monospace" font-size="11" font-weight="700">#1</text>
+<text x="800" y="136" fill="#10b981" font-family="Consolas, monospace" font-size="11" font-weight="700">+1</text>
+<line x1="28" y1="150" x2="932" y2="150" stroke="#1e293b" stroke-width="1"/>
+<text x="32" y="168" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11">Q_PARA_03</text>
+<text x="220" y="168" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="340" y="168" fill="#38bdf8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="480" y="168" fill="#818cf8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="630" y="168" fill="#34d399" font-family="Consolas, monospace" font-size="11" font-weight="700">#1</text>
+<text x="800" y="168" fill="#94a3b8" font-family="Consolas, monospace" font-size="11" font-weight="700">0</text>
+<line x1="28" y1="182" x2="932" y2="182" stroke="#1e293b" stroke-width="1"/>
+<text x="32" y="200" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11">Q_PARA_04</text>
+<text x="220" y="200" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="340" y="200" fill="#38bdf8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="480" y="200" fill="#818cf8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="630" y="200" fill="#34d399" font-family="Consolas, monospace" font-size="11" font-weight="700">#1</text>
+<text x="800" y="200" fill="#94a3b8" font-family="Consolas, monospace" font-size="11" font-weight="700">0</text>
+<line x1="28" y1="214" x2="932" y2="214" stroke="#1e293b" stroke-width="1"/>
+<text x="32" y="232" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11">Q_PARA_05</text>
+<text x="220" y="232" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">#2</text>
+<text x="340" y="232" fill="#38bdf8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="480" y="232" fill="#818cf8" font-family="Consolas, monospace" font-size="11">#2</text>
+<text x="630" y="232" fill="#34d399" font-family="Consolas, monospace" font-size="11" font-weight="700">#2</text>
+<text x="800" y="232" fill="#94a3b8" font-family="Consolas, monospace" font-size="11" font-weight="700">0</text>
+<line x1="28" y1="246" x2="932" y2="246" stroke="#1e293b" stroke-width="1"/>
+<text x="32" y="264" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11">Q_PARA_06</text>
+<text x="220" y="264" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="340" y="264" fill="#38bdf8" font-family="Consolas, monospace" font-size="11">#3</text>
+<text x="480" y="264" fill="#818cf8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="630" y="264" fill="#34d399" font-family="Consolas, monospace" font-size="11" font-weight="700">#1</text>
+<text x="800" y="264" fill="#10b981" font-family="Consolas, monospace" font-size="11" font-weight="700">+2</text>
+<line x1="28" y1="278" x2="932" y2="278" stroke="#1e293b" stroke-width="1"/>
+<text x="32" y="296" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11">Q_PARA_07</text>
+<text x="220" y="296" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="340" y="296" fill="#38bdf8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="480" y="296" fill="#818cf8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="630" y="296" fill="#34d399" font-family="Consolas, monospace" font-size="11" font-weight="700">#1</text>
+<text x="800" y="296" fill="#94a3b8" font-family="Consolas, monospace" font-size="11" font-weight="700">0</text>
+<line x1="28" y1="310" x2="932" y2="310" stroke="#1e293b" stroke-width="1"/>
+<text x="32" y="328" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11">Q_PARA_08</text>
+<text x="220" y="328" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="340" y="328" fill="#38bdf8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="480" y="328" fill="#818cf8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="630" y="328" fill="#34d399" font-family="Consolas, monospace" font-size="11" font-weight="700">#1</text>
+<text x="800" y="328" fill="#94a3b8" font-family="Consolas, monospace" font-size="11" font-weight="700">0</text>
+<line x1="28" y1="342" x2="932" y2="342" stroke="#1e293b" stroke-width="1"/>
+<text x="32" y="360" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11">Q_PARA_09</text>
+<text x="220" y="360" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="340" y="360" fill="#38bdf8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="480" y="360" fill="#818cf8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="630" y="360" fill="#34d399" font-family="Consolas, monospace" font-size="11" font-weight="700">#1</text>
+<text x="800" y="360" fill="#94a3b8" font-family="Consolas, monospace" font-size="11" font-weight="700">0</text>
+<line x1="28" y1="374" x2="932" y2="374" stroke="#1e293b" stroke-width="1"/>
+<text x="32" y="392" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11">Q_PARA_10</text>
+<text x="220" y="392" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">#1</text>
+<text x="340" y="392" fill="#38bdf8" font-family="Consolas, monospace" font-size="11">#16</text>
+<text x="480" y="392" fill="#818cf8" font-family="Consolas, monospace" font-size="11">#3</text>
+<text x="630" y="392" fill="#34d399" font-family="Consolas, monospace" font-size="11" font-weight="700">#1</text>
+<text x="800" y="392" fill="#10b981" font-family="Consolas, monospace" font-size="11" font-weight="700">+15</text>
+</svg>

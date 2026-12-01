@@ -1,4 +1,4 @@
-"""Automated 4-mode ablation harness and SVG chart generator for scirag."""
+"""Automated 5-mode ablation harness and publication SVG chart generators for scirag v2.0."""
 
 from __future__ import annotations
 
@@ -19,13 +19,22 @@ class AblationConfig:
     label: str
     retrieval_mode: str
     enable_gate: bool
+    check_contradictions: bool = False
+    use_neural_nli: bool = False
 
 
 DEFAULT_ABLATION_CONFIGS: list[AblationConfig] = [
-    AblationConfig(label="Dense-Only", retrieval_mode="dense", enable_gate=False),
     AblationConfig(label="BM25-Only", retrieval_mode="bm25", enable_gate=False),
+    AblationConfig(label="PubMedBERT Dense-Only", retrieval_mode="dense", enable_gate=False),
     AblationConfig(label="Hybrid RRF", retrieval_mode="hybrid", enable_gate=False),
-    AblationConfig(label="Hybrid RRF + Reranker + Gate", retrieval_mode="hybrid_rerank", enable_gate=True),
+    AblationConfig(label="Hybrid RRF + MaxSim + MiniLM", retrieval_mode="hybrid_rerank", enable_gate=False),
+    AblationConfig(
+        label="Full Pipeline (+ DeBERTa NLI + Gate)",
+        retrieval_mode="hybrid_rerank",
+        enable_gate=True,
+        check_contradictions=True,
+        use_neural_nli=True,
+    ),
 ]
 
 
@@ -96,51 +105,63 @@ def evaluate_mode(
 
     total_emitted_claims = 0
     valid_relevant_claims = 0
+    contradiction_queries = 0
+    contradictions_detected = 0
 
     # Abstention confusion counts (positive = should abstain, i.e., not ex.answerable)
     tp = fp = fn = 0
 
     cat_stats: dict[str, dict[str, list[float]]] = {}
+    prev_nli_flag = pipeline.verifier.use_neural_nli
+    pipeline.verifier.use_neural_nli = config.use_neural_nli
 
-    for ex in examples:
-        res = pipeline.query(
-            ex.query,
-            top_k=top_k_eval,
-            mode=config.retrieval_mode,
-            enable_gate=config.enable_gate,
-        )
-        latencies.append(res.latency_ms)
-        ranked_pmids = _unique_ranked_pmids(res)
-        cat_bucket = cat_stats.setdefault(ex.category, {"recall_at_5": [], "mrr_at_10": [], "abstained": []})
-        cat_bucket["abstained"].append(1.0 if res.abstained else 0.0)
+    try:
+        for ex in examples:
+            res = pipeline.query(
+                ex.query,
+                top_k=top_k_eval,
+                mode=config.retrieval_mode,
+                enable_gate=config.enable_gate,
+                check_contradictions=config.check_contradictions,
+            )
+            latencies.append(res.latency_ms)
+            ranked_pmids = _unique_ranked_pmids(res)
+            cat_bucket = cat_stats.setdefault(ex.category, {"recall_at_5": [], "mrr_at_10": [], "abstained": []})
+            cat_bucket["abstained"].append(1.0 if res.abstained else 0.0)
 
-        if ex.answerable:
-            r5 = _recall_at_k(ranked_pmids, ex.gold_pmids, k=5)
-            m10 = _mrr_at_k(ranked_pmids, ex.gold_pmids, k=10)
-            n10 = _ndcg_at_k(ranked_pmids, ex.gold_pmids, k=10)
-            recalls.append(r5)
-            mrrs.append(m10)
-            ndcgs.append(n10)
-            cat_bucket["recall_at_5"].append(r5)
-            cat_bucket["mrr_at_10"].append(m10)
+            if ex.answerable:
+                r5 = _recall_at_k(ranked_pmids, ex.gold_pmids, k=5)
+                m10 = _mrr_at_k(ranked_pmids, ex.gold_pmids, k=10)
+                n10 = _ndcg_at_k(ranked_pmids, ex.gold_pmids, k=10)
+                recalls.append(r5)
+                mrrs.append(m10)
+                ndcgs.append(n10)
+                cat_bucket["recall_at_5"].append(r5)
+                cat_bucket["mrr_at_10"].append(m10)
 
-            if res.abstained:
-                fp += 1
+                if ex.category == "clinical_contradiction":
+                    contradiction_queries += 1
+                    if res.status == "CONFLICTING_EVIDENCE" or len(res.contradictions) > 0:
+                        contradictions_detected += 1
+
+                if res.abstained:
+                    fp += 1
+                else:
+                    gold_set = set(ex.gold_pmids)
+                    for cv in res.verification.claim_verdicts:
+                        total_emitted_claims += 1
+                        cited_pmids = {cid.replace("PMID:", "").split("#", 1)[0] for cid in cv.citation_ids}
+                        if cv.supported and (cited_pmids & gold_set):
+                            valid_relevant_claims += 1
             else:
-                gold_set = set(ex.gold_pmids)
-                for cv in res.verification.claim_verdicts:
-                    total_emitted_claims += 1
-                    cited_pmids = {cid.replace("PMID:", "").split("#", 1)[0] for cid in cv.citation_ids}
-                    if cv.supported and (cited_pmids & gold_set):
-                        valid_relevant_claims += 1
-        else:
-            if res.abstained:
-                tp += 1
-            else:
-                fn += 1
-                # Answering an unanswerable trap produces unsupported/hallucinated claims
-                n_claims = max(1, len(res.verification.claim_verdicts))
-                total_emitted_claims += n_claims
+                if res.abstained:
+                    tp += 1
+                else:
+                    fn += 1
+                    n_claims = max(1, len(res.verification.claim_verdicts))
+                    total_emitted_claims += n_claims
+    finally:
+        pipeline.verifier.use_neural_nli = prev_nli_flag
 
     abs_prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
     abs_rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
@@ -152,6 +173,7 @@ def evaluate_mode(
         if total_emitted_claims > 0
         else 0.0
     )
+    contra_rate = (contradictions_detected / contradiction_queries) if contradiction_queries > 0 else 0.0
 
     per_category: dict[str, dict[str, float]] = {}
     for cat, vals in cat_stats.items():
@@ -176,27 +198,28 @@ def evaluate_mode(
         abstention_precision=round(abs_prec, 4),
         abstention_recall=round(abs_rec, 4),
         mean_latency_ms=round(sum(latencies) / max(1, len(latencies)), 2),
+        contradiction_detection_rate=round(contra_rate, 4),
         per_category=per_category,
     )
 
 
 def render_ablation_svg(reports: Sequence[EvalReport], out_path: str | Path) -> Path:
-    """Render a clean publication-grade grouped bar SVG chart for the 4 ablation modes."""
+    """Render a publication-grade grouped bar SVG chart for the 5 ablation modes."""
     metrics: list[tuple[str, str]] = [
         ("recall_at_5", "Recall@5"),
         ("mrr_at_10", "MRR@10"),
         ("ndcg_at_10", "nDCG@10"),
         ("citation_precision", "Citation Prec."),
-        ("hallucination_rate", "Hallucination (Lower=Better)"),
+        ("hallucination_rate", "Hallucination (Low=Good)"),
         ("abstention_f1", "Abstention F1"),
     ]
-    colors = ["#64748b", "#0ea5e9", "#6366f1", "#10b981"]
+    colors = ["#64748b", "#0ea5e9", "#6366f1", "#f59e0b", "#10b981"]
 
-    width = 960
-    height = 460
+    width = 1040
+    height = 490
     margin_left = 70
     margin_right = 30
-    margin_top = 82
+    margin_top = 98
     margin_bottom = 85
     plot_w = width - margin_left - margin_right
     plot_h = height - margin_top - margin_bottom
@@ -204,27 +227,32 @@ def render_ablation_svg(reports: Sequence[EvalReport], out_path: str | Path) -> 
     n_groups = len(metrics)
     n_bars = len(reports)
     group_w = plot_w / n_groups
-    bar_w = min(28.0, (group_w * 0.76) / max(1, n_bars))
+    bar_w = min(24.0, (group_w * 0.78) / max(1, n_bars))
     group_inner_w = bar_w * n_bars + (n_bars - 1) * 4
+
+    total_q = reports[0].total_queries if reports else 100
+    ans_q = reports[0].answerable_queries if reports else 75
+    unans_q = reports[0].unanswerable_queries if reports else 25
 
     lines: list[str] = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
         '<rect width="100%" height="100%" fill="#0f172a" rx="12"/>',
-        '<text x="480" y="34" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">SciRAG 60-Query Biomedical Ablation Benchmark</text>',
-        '<text x="480" y="54" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="12">40-Document Corpus (5 Biomedical Domains) | 45 Answerable + 15 Unanswerable Trap Queries</text>',
+        f'<text x="{width // 2}" y="32" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">SciRAG v2.0 {total_q}-Query Real PubMed Ablation Benchmark</text>',
+        f'<text x="{width // 2}" y="52" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="12">512 Real PubMed Articles (8 Domains) | {ans_q} Answerable + {unans_q} Adversarial Trap Queries</text>',
     ]
 
-    # Legend
-    legend_x = 110
+    # 2-row compact legend
     for idx, rep in enumerate(reports):
         col = colors[idx % len(colors)]
-        lx = legend_x + idx * 195
-        lines.append(f'<rect x="{lx}" y="66" width="12" height="12" rx="2" fill="{col}"/>')
+        row = idx // 3
+        col_pos = idx % 3
+        lx = 90 + col_pos * 315
+        ly = 68 + row * 16
+        lines.append(f'<rect x="{lx}" y="{ly - 9}" width="11" height="11" rx="2" fill="{col}"/>')
         lines.append(
-            f'<text x="{lx + 18}" y="76" fill="#e2e8f0" font-family="Segoe UI, Arial, sans-serif" font-size="11">{rep.mode}</text>'
+            f'<text x="{lx + 16}" y="{ly}" fill="#e2e8f0" font-family="Segoe UI, Arial, sans-serif" font-size="11">{rep.mode}</text>'
         )
 
-    # Y-axis grid
     for step in range(0, 6):
         val = step * 0.2
         y = margin_top + plot_h - (val * plot_h)
@@ -233,7 +261,6 @@ def render_ablation_svg(reports: Sequence[EvalReport], out_path: str | Path) -> 
             f'<text x="{margin_left - 10}" y="{y + 4:.1f}" text-anchor="end" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11">{val:.1f}</text>'
         )
 
-    # Bars
     for g_idx, (field, label) in enumerate(metrics):
         gx = margin_left + g_idx * group_w + (group_w - group_inner_w) / 2.0
         for b_idx, rep in enumerate(reports):
@@ -262,13 +289,82 @@ def render_ablation_svg(reports: Sequence[EvalReport], out_path: str | Path) -> 
     return target
 
 
+def render_rank_shift_diagnostic_svg(
+    pipeline: SciRAGPipeline,
+    examples: Sequence[BenchmarkExample],
+    out_path: str | Path,
+) -> Path:
+    """Render a diagnostic SVG showing gold-PMID rank shifts across BM25, PubMedBERT, RRF, and Stage-3 Rerank."""
+    sample = [ex for ex in examples if ex.answerable][:10]
+    rows: list[tuple[str, int, int, int, int]] = []
+
+    def _gold_rank(passages: Sequence, gold: set[str], cap: int = 25) -> int:
+        seen: set[str] = set()
+        r = 0
+        for p in passages:
+            if p.chunk.pmid not in seen:
+                seen.add(p.chunk.pmid)
+                r += 1
+                if p.chunk.pmid in gold:
+                    return r
+        return cap
+
+    for ex in sample:
+        gold = set(ex.gold_pmids)
+        b_hits = pipeline.retriever.retrieve(ex.query, top_k=25, mode="bm25")
+        d_hits = pipeline.retriever.retrieve(ex.query, top_k=25, mode="dense")
+        h_hits = pipeline.retriever.retrieve(ex.query, top_k=25, mode="hybrid")
+        r_hits = pipeline.retriever.retrieve(ex.query, top_k=10, mode="hybrid_rerank")
+        rows.append(
+            (
+                ex.query_id,
+                _gold_rank(b_hits, gold),
+                _gold_rank(d_hits, gold),
+                _gold_rank(h_hits, gold),
+                _gold_rank(r_hits, gold, cap=11),
+            )
+        )
+
+    width = 960
+    height = 68 + max(1, len(rows)) * 34 + 36
+    lines = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
+        '<rect width="100%" height="100%" fill="#0f172a" rx="12"/>',
+        '<text x="480" y="30" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700">Rank-Shift Diagnostic: Gold PMID Rank Across Retrieval Stages (Lower = Better)</text>',
+        '<text x="480" y="50" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11">BM25 vs PubMedBERT Dense vs Hybrid RRF vs Stage-3 ColBERT MaxSim + MiniLM Reranker</text>',
+    ]
+
+    headers = [("Query ID", 32), ("BM25", 220), ("PubMedBERT", 340), ("Hybrid RRF", 480), ("Stage-3 Rerank", 630), ("Best ΔRank", 800)]
+    for text_lbl, x_pos in headers:
+        lines.append(f'<text x="{x_pos}" y="76" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">{text_lbl}</text>')
+
+    for idx, (qid, rb, rd, rh, rr) in enumerate(rows):
+        y = 104 + idx * 32
+        lines.append(f'<line x1="28" y1="{y - 18}" x2="932" y2="{y - 18}" stroke="#1e293b" stroke-width="1"/>')
+        delta = max(rb, rd) - rr
+        d_col = "#10b981" if delta > 0 else "#94a3b8"
+        d_txt = f"+{delta}" if delta > 0 else str(delta)
+        lines.append(f'<text x="32" y="{y}" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11">{qid}</text>')
+        lines.append(f'<text x="220" y="{y}" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">#{rb if rb <= 24 else "25+"}</text>')
+        lines.append(f'<text x="340" y="{y}" fill="#38bdf8" font-family="Consolas, monospace" font-size="11">#{rd if rd <= 24 else "25+"}</text>')
+        lines.append(f'<text x="480" y="{y}" fill="#818cf8" font-family="Consolas, monospace" font-size="11">#{rh if rh <= 24 else "25+"}</text>')
+        lines.append(f'<text x="630" y="{y}" fill="#34d399" font-family="Consolas, monospace" font-size="11" font-weight="700">#{rr if rr <= 10 else "11+"}</text>')
+        lines.append(f'<text x="800" y="{y}" fill="{d_col}" font-family="Consolas, monospace" font-size="11" font-weight="700">{d_txt}</text>')
+
+    lines.append("</svg>")
+    target = Path(out_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("\n".join(lines), encoding="utf-8")
+    return target
+
+
 def run_ablation_suite(
     corpus_paths: Sequence[str | Path],
     qa_path: str | Path,
     *,
     out_dir: str | Path = "benchmarks",
 ) -> list[EvalReport]:
-    """Run all 4 ablation configurations and persist JSON + SVG artifacts."""
+    """Run all 5 ablation configurations and persist JSON + SVG artifacts."""
     pipeline = SciRAGPipeline.from_corpus(corpus_paths)
     examples = load_benchmark(qa_path)
     reports = [evaluate_mode(pipeline, examples, cfg) for cfg in DEFAULT_ABLATION_CONFIGS]
@@ -281,4 +377,5 @@ def run_ablation_suite(
         encoding="utf-8",
     )
     render_ablation_svg(reports, out / "ablation_chart.svg")
+    render_rank_shift_diagnostic_svg(pipeline, examples, out / "rank_shift_diagnostic.svg")
     return reports

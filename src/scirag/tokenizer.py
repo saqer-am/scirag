@@ -142,7 +142,7 @@ _BIO_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("star_allele", re.compile(r"\b[A-Z][A-Z0-9]{1,10}\*\d+(?:[A-Za-z0-9:]*)\b")),
     ("compound_id", re.compile(r"\b[A-Z]{2,8}-\d{3,8}(?:-\d+)?\b")),
     ("rsid", re.compile(r"\brs\d{4,12}\b", re.IGNORECASE)),
-    ("mutation", re.compile(r"\b[ACDEFGHIKLMNPQRSTVWY]\d{2,4}[ACDEFGHIKLMNPQRSTVWY]\b")),
+    ("mutation", re.compile(r"\b[ACDEFGHIKLMNPQRSTVWY]\d{2,4}[ACDEFGHIKLMNPQRSTVWYXZ]\b")),
     ("pdb_id", re.compile(r"\b[1-9][A-Za-z0-9]{3}\b")),
     ("gene_symbol", re.compile(r"\b(?:[A-Z][a-z]{1,2}[A-Z0-9]{2,8}|[A-Z]{2,}[0-9]+[A-Z0-9]*)\b")),
 ]
@@ -168,7 +168,7 @@ def _is_special_bio_token(raw: str) -> bool:
         return True
     if re.fullmatch(r"[1-9][A-Za-z0-9]{3}", raw) and any(ch.isalpha() for ch in raw):
         return True
-    if re.fullmatch(r"[ACDEFGHIKLMNPQRSTVWY]\d{2,4}[ACDEFGHIKLMNPQRSTVWY]", raw):
+    if re.fullmatch(r"[ACDEFGHIKLMNPQRSTVWY]\d{2,4}[ACDEFGHIKLMNPQRSTVWYXZ]", raw):
         return True
     # Mixed-case or uppercase+digit gene/protein symbols like PfCLK3, JAK1, A2AR, CYP2C19
     if any(ch.isupper() for ch in raw) and any(ch.isdigit() for ch in raw):
@@ -256,8 +256,8 @@ def extract_bio_identifiers(text: str) -> list[str]:
                     continue
                 if re.fullmatch(r"\d+(?:mg|ug|ng|ml|ul|nm|um|mm|hr|wk|yr)", val, re.IGNORECASE):
                     continue
-            # Filter pure unit abbreviations like IC50 / EC50 only if needed? Actually keeping IC50/ATP/DNA/RNA is fine or exclude common non-gene tokens
-            if kind == "gene_symbol" and val in {"COVID19", "SARS2", "PHASE2", "PHASE3"}:
+            # Filter common assay/physiological metric acronyms that are not target/gene entities
+            if kind == "gene_symbol" and val.upper() in {"COVID19", "SARS2", "PHASE2", "PHASE3", "IC50", "EC50", "VO2", "PVO2"}:
                 continue
             low = val.lower()
             if low not in seen_lower:
