@@ -74,8 +74,8 @@ def _iter_sentence_spans(text: str) -> list[tuple[int, int]]:
 def chunk_document(
     doc: DocumentRecord,
     *,
-    max_chars: int = 520,
-    overlap_chars: int = 100,
+    max_chars: int = 900,
+    overlap_chars: int = 120,
 ) -> list[DocumentChunk]:
     """Split a DocumentRecord into section-aware overlapping chunks with exact char spans.
 
@@ -440,8 +440,8 @@ def ingest_file(path: str | Path) -> list[DocumentRecord]:
 def ingest_corpus(
     paths: Iterable[str | Path],
     *,
-    max_chars: int = 520,
-    overlap_chars: int = 100,
+    max_chars: int = 900,
+    overlap_chars: int = 120,
 ) -> tuple[list[DocumentRecord], list[DocumentChunk]]:
     """Ingest one or more files/directories and produce section-aware overlapping chunks."""
     docs: list[DocumentRecord] = []
