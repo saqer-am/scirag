@@ -1,0 +1,154 @@
+"""Tests for Bio-BM25, dense LSA vector index, RRF fusion, and interaction cross-reranker."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+from scirag.ingest import ingest_corpus
+from scirag.retrieval import (
+    BM25Index,
+    CrossEncoderReranker,
+    DenseVectorIndex,
+    HybridRetriever,
+    reciprocal_rank_fusion,
+)
+from scirag.schemas import DocumentChunk
+
+ROOT = Path(__file__).resolve().parents[1]
+CORPUS_PATH = ROOT / "data" / "corpus_sample" / "biomed_corpus_40.jsonl"
+
+
+def _load_chunks() -> list[DocumentChunk]:
+    _, chunks = ingest_corpus([CORPUS_PATH])
+    return chunks
+
+
+def test_bm25_exact_identifier_retrieval() -> None:
+    chunks = _load_chunks()
+    bm25 = BM25Index().build(chunks)
+    hits = bm25.search("PfCLK3 G449P mutation resistance TCMDC-135051", top_k=3)
+    assert hits[0].chunk.pmid == "31484992"
+    assert hits[0].rank == 1
+    assert "bm25" in hits[0].channel_scores
+
+
+def test_dense_lsa_index_and_l2_normalization() -> None:
+    chunks = _load_chunks()
+    dense = DenseVectorIndex(n_components=96).build(chunks)
+    norms = np.linalg.norm(dense._doc_matrix, axis=1)
+    assert np.allclose(norms, 1.0, atol=1e-4)
+    hits = dense.search("statin skeletal muscle toxicity transporter polymorphism", top_k=5)
+    top_pmids = {h.chunk.pmid for h in hits}
+    assert "34210807" in top_pmids or "34210808" in top_pmids
+
+
+def test_custom_embedder_protocol_hook() -> None:
+    class DummyEmbedder:
+        def encode(self, texts: list[str]) -> np.ndarray:
+            out = []
+            for t in texts:
+                vec = np.array([1.0 if "jak1" in t.lower() else 0.1, 1.0 if "3sn6" in t.lower() else 0.1])
+                out.append(vec)
+            return np.asarray(out, dtype=np.float32)
+
+    chunks = [
+        DocumentChunk(chunk_id="PMID:1#c_0", pmid="1", text="JAK1 selective inhibitor", char_start=0, char_end=24),
+        DocumentChunk(chunk_id="PMID:2#c_0", pmid="2", text="ADRB2 3SN6 crystal", char_start=0, char_end=18),
+    ]
+    dense = DenseVectorIndex(embedder=DummyEmbedder()).build(chunks)
+    hits = dense.search("JAK1", top_k=2)
+    assert hits[0].chunk.pmid == "1"
+
+
+def test_reciprocal_rank_fusion_combines_channels() -> None:
+    c1 = DocumentChunk(chunk_id="PMID:1#c_0", pmid="1", text="alpha", char_start=0, char_end=5)
+    c2 = DocumentChunk(chunk_id="PMID:2#c_0", pmid="2", text="beta", char_start=0, char_end=4)
+    c3 = DocumentChunk(chunk_id="PMID:3#c_0", pmid="3", text="gamma", char_start=0, char_end=5)
+    from scirag.schemas import RetrievedPassage
+
+    list_a = [
+        RetrievedPassage(chunk=c1, score=10.0, rank=1, channel_scores={"bm25": 10.0}),
+        RetrievedPassage(chunk=c2, score=5.0, rank=2, channel_scores={"bm25": 5.0}),
+    ]
+    list_b = [
+        RetrievedPassage(chunk=c2, score=0.9, rank=1, channel_scores={"dense": 0.9}),
+        RetrievedPassage(chunk=c3, score=0.5, rank=2, channel_scores={"dense": 0.5}),
+    ]
+    fused = reciprocal_rank_fusion([list_a, list_b], k_rrf=60, weights=[1.0, 1.0], top_k=3)
+    assert fused[0].chunk.chunk_id == "PMID:2#c_0"
+    assert "bm25" in fused[0].channel_scores
+    assert "dense" in fused[0].channel_scores
+    assert "rrf" in fused[0].channel_scores
+
+
+def test_reranker_disambiguates_lookalike_identifiers() -> None:
+    chunks = _load_chunks()
+    retriever = HybridRetriever().fit(chunks)
+
+    # JAK1 vs JAK2
+    res_jak1 = retriever.retrieve("upadacitinib 42-fold cellular selectivity for JAK1 over JAK2", mode="hybrid_rerank", top_k=3)
+    assert res_jak1[0].chunk.pmid == "33194201"
+
+    # Fedratinib JAK2 vs JAK1
+    res_jak2 = retriever.retrieve("fedratinib 35-fold selectivity for JAK2 over JAK1 in JAK2 V617F", mode="hybrid_rerank", top_k=3)
+    assert res_jak2[0].chunk.pmid == "33194208"
+
+    # A2AR 4EIY sodium ion pocket vs 5G53
+    res_4eiy = retriever.retrieve("allosteric sodium ion pocket in inactive A2AR PDB 4EIY", mode="hybrid_rerank", top_k=3)
+    assert res_4eiy[0].chunk.pmid == "29541016"
+
+    # CYP2C19*2 vs CYP2C9*2
+    res_cyp19 = retriever.retrieve("CYP2C19*2 rs4244285 clopidogrel active thiol metabolite", mode="hybrid_rerank", top_k=3)
+    assert res_cyp19[0].chunk.pmid == "34210801"
+
+    res_cyp9 = retriever.retrieve("VKORC1 rs9923231 and CYP2C9*2 warfarin dose clearance", mode="hybrid_rerank", top_k=3)
+    assert res_cyp9[0].chunk.pmid == "34210803"
+
+
+def test_cross_encoder_reranker_direct_scoring() -> None:
+    c_exact = DocumentChunk(
+        chunk_id="PMID:10#c_0",
+        pmid="10",
+        title="ADRB2 3SN6",
+        section="RESULTS",
+        text="In PDB 3SN6, TM6 swings outward by 14 A relative to inactive 2RH1.",
+        char_start=0,
+        char_end=66,
+        bio_entities=["ADRB2", "3SN6", "2RH1"],
+    )
+    c_wrong = DocumentChunk(
+        chunk_id="PMID:11#c_0",
+        pmid="11",
+        title="A2AR 5G53",
+        section="METHODS",
+        text="In PDB 5G53, TM6 swings outward by 14 A relative to inactive 4EIY.",
+        char_start=0,
+        char_end=66,
+        bio_entities=["A2AR", "5G53", "4EIY"],
+    )
+    from scirag.schemas import RetrievedPassage
+
+    reranker = CrossEncoderReranker()
+    reranked = reranker.rerank(
+        "ADRB2 PDB 3SN6 TM6 outward swing",
+        [
+            RetrievedPassage(chunk=c_wrong, score=0.5, rank=1, channel_scores={"rrf": 0.5}),
+            RetrievedPassage(chunk=c_exact, score=0.4, rank=2, channel_scores={"rrf": 0.4}),
+        ],
+        top_k=2,
+    )
+    assert reranked[0].chunk.pmid == "10"
+    assert "rerank" in reranked[0].channel_scores
+
+
+def test_hybrid_retriever_invalid_mode_raises() -> None:
+    chunks = _load_chunks()
+    retriever = HybridRetriever().fit(chunks)
+    try:
+        retriever.retrieve("PfCLK3", mode="unknown_mode")
+    except ValueError as exc:
+        assert "Unsupported retrieval mode" in str(exc)
+    else:
+        raise AssertionError("Expected ValueError for unsupported mode")
