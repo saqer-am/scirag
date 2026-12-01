@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter, defaultdict
-from typing import Any, Protocol, Sequence
+from typing import Protocol, Sequence
 
 import numpy as np
 from scipy.sparse import hstack
@@ -13,7 +14,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import normalize
 
 from scirag.schemas import DocumentChunk, RetrievedPassage
-from scirag.tokenizer import tokenize_biomedical
+from scirag.tokenizer import extract_bio_identifiers, tokenize_biomedical
 
 
 class TextEmbedder(Protocol):
@@ -272,8 +273,161 @@ def reciprocal_rank_fusion(
     return fused
 
 
+class CrossEncoderReranker:
+    """Biomedical interaction cross-reranker over exact IDs, ordered bigrams, numerics, section prior, and LSA."""
+
+    _SECTION_PRIORS: dict[str, float] = {
+        "RESULTS": 0.08,
+        "ABSTRACT": 0.06,
+        "DISCUSSION": 0.04,
+        "METHODS": 0.03,
+    }
+    _NUM_RE = re.compile(r"\b\d+(?:\.\d+)?(?:\s*(?:nm|um|mm|mg|kg|ms|%|fold|a|å|h|hours|days))?\b", re.IGNORECASE)
+
+    def __init__(self, dense_index: DenseVectorIndex | None = None) -> None:
+        self.dense_index = dense_index
+
+    @staticmethod
+    def _ordered_bigram_overlap(q_tokens: list[str], doc_tokens: list[str]) -> float:
+        if len(q_tokens) < 2 or len(doc_tokens) < 2:
+            return 0.0
+        q_bi = {(q_tokens[i], q_tokens[i + 1]) for i in range(len(q_tokens) - 1)}
+        d_bi = {(doc_tokens[i], doc_tokens[i + 1]) for i in range(len(doc_tokens) - 1)}
+        return len(q_bi & d_bi) / max(1, len(q_bi))
+
+    @staticmethod
+    def _min_window_density(q_set: set[str], doc_tokens: list[str]) -> float:
+        positions = [idx for idx, tok in enumerate(doc_tokens) if tok in q_set]
+        if len(positions) < 2:
+            return 1.0 if len(positions) == 1 else 0.0
+        # Compactness of matched query terms within passage
+        span = positions[-1] - positions[0] + 1
+        matched_unique = len({doc_tokens[p] for p in positions})
+        return min(1.0, matched_unique / max(1.0, math.sqrt(span)))
+
+    def score_pair(
+        self,
+        query: str,
+        passage: RetrievedPassage,
+        *,
+        dense_sim: float | None = None,
+        rrf_norm: float = 0.0,
+    ) -> float:
+        """Compute fine-grained interaction score between ``query`` and ``passage``."""
+        doc_text = f"{passage.chunk.title}. {passage.chunk.text}".strip()
+        q_tokens = tokenize_biomedical(query, include_subtokens=False, remove_stopwords=True)
+        d_tokens = tokenize_biomedical(doc_text, include_subtokens=False, remove_stopwords=True)
+
+        q_set = set(q_tokens)
+        d_set = set(d_tokens)
+
+        # 1) Exact biomedical identifier match (strictly distinguishes JAK1 vs JAK2, 3SN6 vs 2RH1)
+        q_ids = [ident.lower() for ident in extract_bio_identifiers(query)]
+        d_ids_set = {ident.lower() for ident in passage.chunk.bio_entities} | {
+            ident.lower() for ident in extract_bio_identifiers(doc_text)
+        }
+        if q_ids:
+            matched_ids = sum(1 for ident in q_ids if ident in d_ids_set)
+            id_recall = matched_ids / len(q_ids)
+            missing_penalty = 0.14 * ((len(q_ids) - matched_ids) / len(q_ids))
+        else:
+            id_recall = 0.0
+            missing_penalty = 0.0
+
+        # 2) Core token recall (with subtoken fallback for compound phrases)
+        q_sub = set(tokenize_biomedical(query, include_subtokens=True, remove_stopwords=True))
+        d_sub = set(tokenize_biomedical(doc_text, include_subtokens=True, remove_stopwords=True))
+        lex_recall = len(q_sub & d_sub) / max(1, len(q_sub))
+
+        # 3) Ordered bigram proximity and term compactness
+        bigram_score = self._ordered_bigram_overlap(q_tokens, d_tokens)
+        density_score = self._min_window_density(q_set, d_tokens)
+
+        # 4) Numeric/unit matching
+        q_nums = {m.group(0).lower().strip() for m in self._NUM_RE.finditer(query)}
+        d_nums = {m.group(0).lower().strip() for m in self._NUM_RE.finditer(doc_text)}
+        num_score = (len(q_nums & d_nums) / len(q_nums)) if q_nums else 0.0
+
+        # 5) Section prior + dense semantic score
+        sec_prior = self._SECTION_PRIORS.get(passage.chunk.section.upper(), 0.03)
+        if dense_sim is None:
+            dense_sim = passage.channel_scores.get("dense", 0.0)
+            if dense_sim == 0.0 and self.dense_index is not None:
+                q_vec = self.dense_index.encode_query(query)
+                # Fallback if not already scored
+                idx_map = {c.chunk_id: i for i, c in enumerate(self.dense_index.chunks)}
+                if passage.chunk.chunk_id in idx_map:
+                    dense_sim = float(self.dense_index._doc_matrix[idx_map[passage.chunk.chunk_id]] @ q_vec)
+
+        score = (
+            0.34 * id_recall
+            + 0.25 * lex_recall
+            + 0.14 * bigram_score
+            + 0.08 * density_score
+            + 0.05 * num_score
+            + 0.16 * max(0.0, dense_sim)
+            + 0.08 * rrf_norm
+            + sec_prior
+            - missing_penalty
+        )
+        return float(max(0.0, score))
+
+    def rerank(
+        self,
+        query: str,
+        candidates: Sequence[RetrievedPassage],
+        *,
+        top_k: int = 5,
+    ) -> list[RetrievedPassage]:
+        """Rerank candidate passages and return top-k sorted by interaction score."""
+        if not candidates or top_k <= 0:
+            return []
+
+        max_rrf = max((c.channel_scores.get("rrf", c.score) for c in candidates), default=1.0) or 1.0
+        dense_lookup: dict[str, float] = {}
+        if self.dense_index is not None and self.dense_index.chunks:
+            sims = self.dense_index.score_all(query)
+            for idx, chunk in enumerate(self.dense_index.chunks):
+                dense_lookup[chunk.chunk_id] = float(sims[idx])
+
+        scored: list[tuple[float, RetrievedPassage]] = []
+        for cand in candidates:
+            rrf_val = cand.channel_scores.get("rrf", cand.score)
+            rrf_norm = rrf_val / max_rrf if max_rrf > 0 else 0.0
+            d_sim = dense_lookup.get(cand.chunk.chunk_id, cand.channel_scores.get("dense"))
+            r_score = self.score_pair(query, cand, dense_sim=d_sim, rrf_norm=rrf_norm)
+            ch = dict(cand.channel_scores)
+            if d_sim is not None:
+                ch["dense"] = float(d_sim)
+            ch["rerank"] = r_score
+            scored.append(
+                (
+                    r_score,
+                    RetrievedPassage(
+                        chunk=cand.chunk,
+                        score=r_score,
+                        rank=cand.rank,
+                        channel_scores=ch,
+                    ),
+                )
+            )
+
+        scored.sort(key=lambda item: item[0], reverse=True)
+        reranked: list[RetrievedPassage] = []
+        for rank_idx, (_, item) in enumerate(scored[:top_k], start=1):
+            reranked.append(
+                RetrievedPassage(
+                    chunk=item.chunk,
+                    score=item.score,
+                    rank=rank_idx,
+                    channel_scores=item.channel_scores,
+                )
+            )
+        return reranked
+
+
 class HybridRetriever:
-    """Unified retriever supporting dense-only, bm25-only, and hybrid RRF modes."""
+    """Unified retriever supporting dense-only, bm25-only, hybrid RRF, and hybrid+rerank modes."""
 
     def __init__(
         self,
@@ -286,6 +440,7 @@ class HybridRetriever:
     ) -> None:
         self.bm25 = BM25Index()
         self.dense = DenseVectorIndex(n_components=n_components, embedder=embedder)
+        self.reranker = CrossEncoderReranker(dense_index=self.dense)
         self.bm25_weight = bm25_weight
         self.dense_weight = dense_weight
         self.k_rrf = k_rrf
@@ -301,22 +456,25 @@ class HybridRetriever:
         query: str,
         *,
         top_k: int = 5,
-        mode: str = "hybrid",
+        mode: str = "hybrid_rerank",
         candidate_pool: int = 25,
     ) -> list[RetrievedPassage]:
-        """Retrieve ranked passages using ``dense``, ``bm25``, or ``hybrid`` RRF."""
+        """Retrieve ranked passages using ``dense``, ``bm25``, ``hybrid``, or ``hybrid_rerank``."""
         if mode == "dense":
             return self.dense.search(query, top_k=top_k)
         if mode == "bm25":
             return self.bm25.search(query, top_k=top_k)
-        if mode == "hybrid":
+        if mode in {"hybrid", "hybrid_rerank"}:
             pool = max(top_k, candidate_pool)
             bm25_hits = self.bm25.search(query, top_k=pool)
             dense_hits = self.dense.search(query, top_k=pool)
-            return reciprocal_rank_fusion(
+            fused = reciprocal_rank_fusion(
                 [bm25_hits, dense_hits],
                 k_rrf=self.k_rrf,
                 weights=[self.bm25_weight, self.dense_weight],
-                top_k=top_k,
+                top_k=pool if mode == "hybrid_rerank" else top_k,
             )
+            if mode == "hybrid":
+                return fused
+            return self.reranker.rerank(query, fused, top_k=top_k)
         raise ValueError(f"Unsupported retrieval mode: {mode!r}")
