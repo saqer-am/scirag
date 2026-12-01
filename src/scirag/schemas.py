@@ -2,9 +2,131 @@
 
 from __future__ import annotations
 
-from typing import Literal
+import copy
+import dataclasses
+import json
+from typing import Any, Literal, get_type_hints
 
-from pydantic import BaseModel, Field
+try:
+    from pydantic import BaseModel, Field
+except ImportError:  # pragma: no cover - lightweight fallback when pydantic is absent
+    _MISSING = object()
+
+    @dataclasses.dataclass
+    class _FieldInfo:
+        default: Any = _MISSING
+        default_factory: Any = None
+        description: str = ""
+        ge: float | None = None
+        le: float | None = None
+        min_length: int | None = None
+
+    def Field(  # type: ignore[no-redef]
+        default: Any = ...,
+        *,
+        default_factory: Any = None,
+        description: str = "",
+        ge: float | None = None,
+        le: float | None = None,
+        min_length: int | None = None,
+    ) -> Any:
+        return _FieldInfo(
+            default=_MISSING if default is ... else default,
+            default_factory=default_factory,
+            description=description,
+            ge=ge,
+            le=le,
+            min_length=min_length,
+        )
+
+    def _convert_value(val: Any, hint: Any) -> Any:
+        if val is None or not isinstance(val, dict):
+            return val
+        origin = getattr(hint, "__origin__", None)
+        if origin is None and isinstance(hint, type) and issubclass(hint, BaseModel):
+            return hint(**val)
+        return val
+
+    def _convert_field(val: Any, hint_str: str, cls_ns: dict[str, Any]) -> Any:
+        if isinstance(val, list):
+            for item_name in (
+                "DocumentRecord",
+                "DocumentChunk",
+                "RetrievedPassage",
+                "CitedClaim",
+                "ContradictionPair",
+            ):
+                if item_name in hint_str and item_name in cls_ns:
+                    target_cls = cls_ns[item_name]
+                    return [target_cls(**x) if isinstance(x, dict) else x for x in val]
+        if isinstance(val, dict):
+            for item_name in ("DocumentChunk", "VerificationVerdict"):
+                if item_name in hint_str and item_name in cls_ns:
+                    return cls_ns[item_name](**val)
+        return val
+
+    class BaseModel:  # type: ignore[no-redef]
+        """Minimal Pydantic-compatible BaseModel fallback for environments without pydantic."""
+
+        def __init__(self, **data: Any) -> None:
+            cls = type(self)
+            annotations: dict[str, Any] = {}
+            for base in reversed(cls.__mro__):
+                annotations.update(getattr(base, "__annotations__", {}))
+
+            ns = globals()
+            for fname, hint in annotations.items():
+                raw_def = getattr(cls, fname, _MISSING)
+                if fname in data:
+                    val = _convert_field(data[fname], str(hint), ns)
+                elif isinstance(raw_def, _FieldInfo):
+                    if raw_def.default_factory is not None:
+                        val = raw_def.default_factory()
+                    elif raw_def.default is not _MISSING:
+                        val = copy.deepcopy(raw_def.default)
+                    else:
+                        raise ValueError(f"Missing required field: {fname}")
+                elif raw_def is not _MISSING:
+                    val = copy.deepcopy(raw_def)
+                else:
+                    raise ValueError(f"Missing required field: {fname}")
+
+                if isinstance(raw_def, _FieldInfo):
+                    if raw_def.ge is not None and isinstance(val, (int, float)) and val < raw_def.ge:
+                        raise ValueError(f"Field {fname}={val} < ge={raw_def.ge}")
+                    if raw_def.le is not None and isinstance(val, (int, float)) and val > raw_def.le:
+                        raise ValueError(f"Field {fname}={val} > le={raw_def.le}")
+                    if raw_def.min_length is not None and isinstance(val, str) and len(val) < raw_def.min_length:
+                        raise ValueError(f"Field {fname} shorter than min_length={raw_def.min_length}")
+
+                setattr(self, fname, val)
+
+        def model_dump(self) -> dict[str, Any]:
+            def _ser(obj: Any) -> Any:
+                if isinstance(obj, BaseModel):
+                    return obj.model_dump()
+                if isinstance(obj, list):
+                    return [_ser(x) for x in obj]
+                if isinstance(obj, dict):
+                    return {k: _ser(v) for k, v in obj.items()}
+                return obj
+
+            annotations = {}
+            for base in reversed(type(self).__mro__):
+                annotations.update(getattr(base, "__annotations__", {}))
+            return {k: _ser(getattr(self, k)) for k in annotations}
+
+        def model_dump_json(self, indent: int | None = None) -> str:
+            return json.dumps(self.model_dump(), indent=indent)
+
+        def __repr__(self) -> str:
+            fields = ", ".join(f"{k}={v!r}" for k, v in self.model_dump().items())
+            return f"{type(self).__name__}({fields})"
+
+        def __eq__(self, other: object) -> bool:
+            if type(self) is not type(other):
+                return False
+            return self.model_dump() == other.model_dump()
 
 
 class DocumentRecord(BaseModel):

@@ -29,5 +29,5 @@ jobs:
       - name: Run offline test suite
         run: pytest -q
 
-      - name: Run 60-query ablation benchmark
+      - name: Run 100-query ablation benchmark
         run: scirag benchmark --out-dir benchmarks

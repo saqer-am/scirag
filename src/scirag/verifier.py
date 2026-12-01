@@ -19,7 +19,7 @@ _CITATION_RE = re.compile(r"\[((?:PMID:)?[^\]#]+#c_\d+)\]")
 _ANY_BRACKET_CITE_RE = re.compile(r"\[[^\]]*PMID:[^\]]*\]")
 _SENT_WINDOW_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\[])")
 _DRUG_OR_ENTITY_SUFFIX_RE = re.compile(
-    r"\b[a-z]{3,}(?:mab|nib|parib|glutide|ciclib|zomib|platin|rubicin|coplan|statin|grelor|flozin)\b",
+    r"\b[a-z]{3,}(?:mab|nib|parib|glutide|ciclib|zomib|platin|rubicin|coplan|statin|grelor|flozin|desivir)\b",
     re.IGNORECASE,
 )
 _DISEASE_ANCHOR_RE = re.compile(
@@ -294,7 +294,7 @@ class CitationVerifier:
         top = passages[0]
         top_conf = float(top.score)
 
-        top_passages = passages[:8]
+        top_passages = passages[:10]
         ev_texts = [f"{p.chunk.title} {p.chunk.text}" for p in top_passages]
         combined_ev = " ".join(ev_texts)
 

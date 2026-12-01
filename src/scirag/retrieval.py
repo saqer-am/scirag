@@ -475,15 +475,14 @@ class CrossEncoderReranker:
             )
         else:
             score = (
-                0.28 * id_recall
-                + 0.20 * lex_recall
+                0.22 * id_recall
+                + 0.24 * bm25_norm
+                + 0.38 * rrf_norm
                 + 0.14 * maxsim_score
-                + 0.14 * bm25_norm
-                + 0.10 * bigram_score
-                + 0.06 * density_score
+                + 0.10 * max(0.0, dense_sim)
+                + 0.08 * lex_recall
+                + 0.05 * bigram_score
                 + 0.04 * num_score
-                + 0.14 * max(0.0, dense_sim)
-                + 0.08 * rrf_norm
                 + sec_prior
                 - missing_penalty
             )

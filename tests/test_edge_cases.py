@@ -1,9 +1,11 @@
-"""Edge-case and parametrized unit tests for tokenization, chunking, verification, and API errors."""
+"""Edge-case and parametrized unit tests for tokenization, chunking, verification, API errors, and repo invariants."""
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
-from fastapi.testclient import TestClient
 
 from scirag.api import create_app
 from scirag.ingest import chunk_document, normalize_section_name
@@ -12,6 +14,9 @@ from scirag.retrieval import DenseVectorIndex, reciprocal_rank_fusion
 from scirag.schemas import DocumentChunk, DocumentRecord, RetrievedPassage
 from scirag.tokenizer import extract_bio_identifiers, tokenize_biomedical
 from scirag.verifier import CitationVerifier, split_claim_sentences
+from tests.test_api_cli_and_ablation import _AppClient
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize(
@@ -23,6 +28,8 @@ from scirag.verifier import CitationVerifier, split_claim_sentences
         ("p.Val600Glu", "p.val600glu"),
         ("rs4244285", "rs4244285"),
         ("5N69", "5n69"),
+        ("W1815X", "w1815x"),
+        ("Q999Z", "q999z"),
     ],
 )
 def test_parametrized_bio_identifier_preservation(raw_token: str, expected_lower: str) -> None:
@@ -109,10 +116,22 @@ def test_verifier_handles_empty_or_literal_insufficient_answer() -> None:
 
 
 def test_fastapi_error_responses_on_empty_pipeline() -> None:
-    client = TestClient(create_app(SciRAGPipeline()))
+    client = _AppClient(create_app(SciRAGPipeline()))
     q_resp = client.post("/v1/query", json={"query": "PfCLK3 IC50?"})
     assert q_resp.status_code == 400
     ing_resp = client.post("/v1/ingest", json={"format": "pubmed_xml"})
     assert ing_resp.status_code == 400
     empty_records = client.post("/v1/ingest", json={"format": "records", "records": []})
     assert empty_records.status_code == 400
+
+
+def test_repo_size_limits_and_nda_cleanliness() -> None:
+    max_bytes = int(1.85 * 1024 * 1024)
+    for folder in ("src", "data", "benchmarks", "scripts"):
+        for path in (ROOT / folder).rglob("*"):
+            if path.is_file() and "__pycache__" not in path.parts:
+                assert path.stat().st_size < max_bytes, f"File {path} exceeds 1.85 MiB limit"
+    nda_rx = re.compile(r"ox2r|orexin|hcrtr2|7l1u|suvorexant|daridorexant|nhaagiltm", re.IGNORECASE)
+    for path in list((ROOT / "src").rglob("*.py")) + list((ROOT / "data").rglob("*.jsonl")):
+        content = path.read_text(encoding="utf-8")
+        assert not nda_rx.search(content), f"NDA match in {path}"

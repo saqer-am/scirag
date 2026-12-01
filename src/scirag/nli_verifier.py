@@ -24,16 +24,16 @@ _CLAUSE_SPLIT_RE = re.compile(r",\s+(?:whereas|while|although|however)\s+", re.I
 _SENT_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\[])")
 
 _POSITIVE_OUTCOME_RE = re.compile(
-    r"\b(?:significant(?:ly)?\s+(?:improv|reduc|lower|increas|prolong|superior|benefit)|"
-    r"met\s+(?:its\s+|the\s+)?primary\s+endpoint|superior(?:ity)?|effective|efficacy|"
+    r"\b(?:significant(?:ly)?\s+(?:improv\w*|reduc\w*|lower\w*|increas\w*|prolong\w*|superior\w*|benefit\w*)|"
+    r"met\s+(?:its\s+|the\s+)?primary\s+endpoint|superior(?:ity)?|effective\w*|efficacy|"
     r"reduced\s+risk|hazard\s+ratio\s+(?:of\s+)?0\.\d+)\b",
     re.IGNORECASE,
 )
 _NEGATIVE_OUTCOME_RE = re.compile(
-    r"\b(?:no\s+significant(?:ly)?|not\s+significant(?:ly)?|did\s+not\s+(?:significantly\s+)?(?:meet|improv|reduc|differ|achieve)|"
+    r"\b(?:no\s+(?:significant(?:ly)?|association|difference|benefit)|not\s+significant(?:ly)?|"
+    r"did\s+not\s+(?:significantly\s+)?(?:meet|improv|reduc|differ|achieve)|"
     r"failed\s+to\s+(?:meet|demonstrate|show|improve)|non-?significant|not\s+superior|"
-    r"no\s+difference|lack\s+of\s+benefit|neutral\s+result|discontinued|black\s+box|"
-    r"increased\s+risk\s+of\s+(?:mace|malignancy|thrombosis|death|adverse))\b",
+    r"lack\s+of\s+benefit|neutral\s+result|discontinued|black\s+box)\b",
     re.IGNORECASE,
 )
 _PHASE_DIVERGENCE_RE = re.compile(

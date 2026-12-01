@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import gzip
 import json
+import re
 from pathlib import Path
 
 from scirag.ingest import (
@@ -17,14 +19,15 @@ from scirag.schemas import DocumentRecord
 from scirag.tokenizer import extract_bio_identifiers, tokenize_biomedical
 
 ROOT = Path(__file__).resolve().parents[1]
-CORPUS_PATH = ROOT / "data" / "corpus_sample" / "biomed_corpus_40.jsonl"
-QA_PATH = ROOT / "data" / "benchmark_qa_60.jsonl"
+CORPUS_PATH = ROOT / "data" / "pubmed_real_corpus.jsonl.gz"
+QA_PATH = ROOT / "data" / "benchmark_qa_100.jsonl"
+NDA_RE = re.compile(r"ox2r|orexin|hcrtr2|7l1u|suvorexant|daridorexant|nhaagiltm", re.IGNORECASE)
 
 
 def test_tokenizer_preserves_bio_identifiers() -> None:
     text = (
         "TCMDC-135051 inhibits PfCLK3 G449P; JAK1 vs JAK2; "
-        "CYP2C19*2 rs4244285 HLA-B*57:01 p.Val600Glu 5N69 3SN6 4EIY."
+        "CYP2C19*2 rs4244285 HLA-B*57:01 p.Val600Glu 5N69 3SN6 4EIY C797S T790M."
     )
     tokens = tokenize_biomedical(text)
     for expected in [
@@ -40,6 +43,8 @@ def test_tokenizer_preserves_bio_identifiers() -> None:
         "5n69",
         "3sn6",
         "4eiy",
+        "c797s",
+        "t790m",
     ]:
         assert expected in tokens
 
@@ -124,7 +129,7 @@ def test_parse_europepmc_search_and_jats_xml() -> None:
     assert "RESULTS" in jats_docs[0].sections
 
 
-def test_parse_markdown_and_jsonl() -> None:
+def test_parse_markdown_jsonl_and_gzip_ingest(tmp_path: Path) -> None:
     md = "# Myosin Modulation\npmid: 770001\ndoi: 10.1/md\n## ABSTRACT\nMavacamten stabilizes SRX.\n## RESULTS\nLVOT gradient fell."
     doc = parse_markdown(md)
     assert doc.pmid == "770001"
@@ -132,9 +137,18 @@ def test_parse_markdown_and_jsonl() -> None:
     assert "ABSTRACT" in doc.sections
     assert "RESULTS" in doc.sections
 
-    j_docs = parse_jsonl(json.dumps({"pmid": "770002", "title": "Test", "abstract": "JAK1 selectivity."}))
+    line = json.dumps({"pmid": "770002", "title": "Test", "abstract": "JAK1 selectivity."})
+    j_docs = parse_jsonl(line)
     assert len(j_docs) == 1
     assert j_docs[0].sections["ABSTRACT"] == "JAK1 selectivity."
+
+    gz_path = tmp_path / "mini.jsonl.gz"
+    with gzip.open(gz_path, "wt", encoding="utf-8") as fh:
+        fh.write(line + "\n")
+    gz_docs, gz_chunks = ingest_corpus([gz_path])
+    assert len(gz_docs) == 1
+    assert len(gz_chunks) == 1
+    assert gz_docs[0].pmid == "770002"
 
 
 def test_chunk_document_exact_character_spans() -> None:
@@ -157,14 +171,23 @@ def test_chunk_document_exact_character_spans() -> None:
         assert ch.token_count > 0
 
 
-def test_sample_corpus_and_benchmark_integrity() -> None:
+def test_real_pubmed_corpus_and_100_qa_integrity() -> None:
     docs, chunks = ingest_corpus([CORPUS_PATH])
-    assert len(docs) == 40
-    assert len(chunks) >= 40
-    raw = CORPUS_PATH.read_text(encoding="utf-8") + QA_PATH.read_text(encoding="utf-8")
-    for required_pdb in ("3SN6", "2RH1", "5G53", "4EIY", "5N69"):
-        assert required_pdb in raw
-    qa_lines = [json.loads(line) for line in QA_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
-    assert len(qa_lines) == 60
-    assert sum(1 for q in qa_lines if q["answerable"]) == 45
-    assert sum(1 for q in qa_lines if not q["answerable"]) == 15
+    assert 420 <= len(docs) <= 600
+    assert 1100 <= len(chunks) <= 1800
+    valid_pmids = {d.pmid for d in docs}
+    assert len(valid_pmids) == len(docs)
+
+    with gzip.open(CORPUS_PATH, "rt", encoding="utf-8") as fh:
+        raw_corpus = fh.read()
+    assert not NDA_RE.search(raw_corpus)
+
+    qa_raw = QA_PATH.read_text(encoding="utf-8")
+    assert not NDA_RE.search(qa_raw)
+    qa_lines = [json.loads(line) for line in qa_raw.splitlines() if line.strip()]
+    assert len(qa_lines) == 100
+    assert sum(1 for q in qa_lines if q["answerable"]) == 75
+    assert sum(1 for q in qa_lines if not q["answerable"]) == 25
+    for q in qa_lines:
+        for pmid in q["gold_pmids"]:
+            assert pmid in valid_pmids, f"Gold PMID {pmid} missing from corpus"

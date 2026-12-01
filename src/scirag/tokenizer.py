@@ -268,7 +268,7 @@ def extract_bio_identifiers(text: str) -> list[str]:
     for m in re.finditer(
         r"\b(?:NPxxY|EGFR|BRAF|VEGFR|MTOR|PI3K|STAT3|STAT5|ABL1|ALK|ROS1|HER2|KRAS|NRAS|TP53|"
         r"BRCA1|BRCA2|VKORC1|DRD2|HTR2A|MYH7|DPYD|MYBPC3|TNNI3|Kelch13|DRY|"
-        r"TAILOR-PCI|GALACTIC-HF|EXPLORER-HCM|SEQUOIA-HCM|VALOR-HCM)\b",
+        r"[A-Z]{4,}-(?:PCI|HF|HCM|OSA|WHF|ACS|AMI|LTE))\b",
         text,
     ):
         val = m.group(0)

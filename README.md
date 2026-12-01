@@ -1,8 +1,8 @@
-# SciRAG
+# SciRAG v2.0
 
-**Hybrid Biomedical Retrieval-Augmented Generation with Interaction Cross-Reranking, Sentence-Level Citation Verification, and Deterministic Abstention.**
+**Neural Biomedical Retrieval-Augmented Generation with `PubMedBERT`, `ColBERT` Token `MaxSim`, `MiniLM` Cross-Encoder Reranking, `DeBERTa-v3` NLI Verification, Inter-Study Contradiction Detection, and Conformal Abstention.**
 
-`scirag` is a zero-network, reproducible scientific RAG engine built for high-precision biomedical literature QA. It preserves exact compound, gene, star-allele, HLA, HGVS, rsID, and PDB identifiers across tokenization, sparse Okapi Bio-BM25, dense LSA vector retrieval, Reciprocal Rank Fusion (RRF), interaction cross-reranking, and sentence-level claim auditing.
+`scirag` is a flagship biomedical RAG engine and citation-audit workbench grounded on **512 real peer-reviewed PubMed articles** (`1,522` section-tagged chunks across 8 clinical and structural biology domains). It combines exact biomedical identifier preservation (`TCMDC-135051`, `PfCLK3`, `EGFR C797S`, `CYP2C19*2`, `HLA-B*57:01`, `DPYD*2A`, `rs4149056`, `NCT02296125`) with GPU-accelerated neural retrieval and NLI verification—plus a precomputed FP16 sharded + Ridge semantic bridge so CPU-only CI environments run cleanly with zero PyTorch/Transformers requirement.
 
 ---
 
@@ -10,47 +10,59 @@
 
 ```mermaid
 flowchart LR
-    Docs["PubMed / Europe PMC XML / Markdown / JSONL"] --> Ingest["Section-Aware Chunker + Bio Tokenizer"]
+    Docs["512 Real PubMed Articles (.jsonl.gz / XML / MD)"] --> Ingest["Section-Aware Chunker + Bio Tokenizer"]
     Ingest --> BM25["Okapi Bio-BM25 Index"]
-    Ingest --> Dense["TF-IDF + TruncatedSVD LSA Index"]
+    Ingest --> Dense["NeuML/pubmedbert-base-embeddings (FP16 Shards + Ridge Bridge)"]
     Query["Biomedical Query"] --> BM25
     Query --> Dense
-    BM25 --> RRF["Weighted Reciprocal Rank Fusion"]
+    BM25 --> RRF["Stage 2: Weighted Reciprocal Rank Fusion"]
     Dense --> RRF
-    RRF --> Rerank["Interaction Cross-Reranker"]
-    Rerank --> Gate{"Deterministic Abstention Gate"}
+    RRF --> Rerank["Stage 3: ColBERT MaxSim + MiniLM Cross-Encoder"]
+    Rerank --> Gate{"Mondrian / Conformal Abstention Gate"}
     Gate -- "Out-of-Corpus / Low Coverage" --> Abstain["INSUFFICIENT_EVIDENCE"]
     Gate -- "Verified Context" --> Gen["Citation-Constrained Synthesizer"]
-    Gen --> Verifier["Sentence-Level Citation Verifier"]
-    Verifier --> Out["GroundedAnswer + Audit Trail"]
+    Gen --> NLI["DeBERTa-v3 Atomic Claim NLI + Inter-Study Contradiction Detector"]
+    NLI --> Out["GroundedAnswer + Audit Trail + Workbench UI"]
 ```
 
 ---
 
-## 60-Query Biomedical Ablation Benchmark
+## 100-Query Real PubMed Ablation Benchmark (RTX 5070 Ti GPU)
 
-Evaluated completely offline on the bundled 40-document corpus ([biomed_corpus_40.jsonl](data/corpus_sample/biomed_corpus_40.jsonl)) across 5 biomedical domains (*PfCLK3* antimalarials, cardiac myosin modulators, precision oncology kinase selectivity, Class A GPCR activation, and clinical pharmacogenomics) and 60 benchmark queries ([benchmark_qa_60.jsonl](data/benchmark_qa_60.jsonl): 45 answerable queries including lookalike ID traps & multi-hop paraphrases + 15 unanswerable/unpublished/fabricated traps).
+Evaluated on the **512-article real PubMed corpus** ([pubmed_real_corpus.jsonl.gz](data/pubmed_real_corpus.jsonl.gz), `1,522` chunks across 8 domains: *Plasmodium* kinases & resistance, cardiac sarcomere modulators, JAK/STAT selectivity & safety, EGFR/KRAS G12C resistance, CDK2/CDK4/6/AKT precision oncology, Class A GPCR activation, CPIC clinical pharmacogenomics, and conflicting clinical trials) and **100 real-PMID benchmark queries** ([benchmark_qa_100.jsonl](data/benchmark_qa_100.jsonl)):
+- `30` **Paraphrase & Mechanistic Semantic** queries (avoiding exact title tokens)
+- `30` **Exact Identifier / Mutation / Allele Disambiguation** queries (`C797S` vs `T790M`, `DPYD*2A`, `rs4149056`, `JAK2V617F`, `NCT05186818`)
+- `15` **Clinical Contradiction / Multi-Trial Comparison** queries (`TAILOR-PCI` vs `POPular Genetics`, `GALACTIC-HF` vs `EXPLORER-HCM`, `ORAL Surveillance` vs `TYK2`, `SLCO1B1` discordant cohorts)
+- `25` **Adversarial Unanswerable / Fabricated ID / Out-of-Corpus Trap** queries (`XZ-9901`, `W1815X`, `Q999Z`, `SOLOIST-WHF`, `remdesivir`, `lecanemab`)
 
 | Mode | Recall@5 | MRR@10 | nDCG@10 | Citation Prec. | Hallucination Rate | Abstention F1 | Mean Latency (ms) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `Dense-Only` | 1.000 | 0.978 | 0.974 | 0.608 | 0.393 | 0.000 | 6.09 |
-| `BM25-Only` | 0.994 | 0.989 | 0.978 | 0.613 | 0.387 | 0.000 | 2.53 |
-| `Hybrid RRF` | 0.994 | 0.989 | 0.982 | 0.619 | 0.381 | 0.000 | 7.12 |
-| **`Hybrid RRF + Reranker + Gate`** | **0.994** | **0.989** | **0.982** | **0.798** | **0.203** | **1.000** | **27.42** |
+| `BM25-Only` | 0.909 | 0.907 | 0.893 | 0.496 | 0.504 | 0.000 | 8.40 |
+| `PubMedBERT Dense-Only` | 0.833 | 0.746 | 0.749 | 0.422 | 0.578 | 0.000 | 31.75 |
+| `Hybrid RRF` | 0.940 | 0.891 | 0.882 | 0.468 | 0.532 | 0.000 | 29.73 |
+| `Hybrid RRF + MaxSim + MiniLM` | 0.933 | 0.906 | 0.891 | 0.494 | 0.506 | 0.000 | 296.89 |
+| **`Full Pipeline (+ DeBERTa NLI + Gate)`** | **0.933** | **0.906** | **0.891** | **0.693** | **0.307** | **0.926** | **210.47** |
 
-![SciRAG 60-Query Biomedical Ablation Benchmark](benchmarks/ablation_chart.svg)
+![SciRAG v2.0 100-Query Real PubMed Ablation Benchmark](benchmarks/ablation_chart.svg)
+
+![SciRAG Rank-Shift Diagnostic](benchmarks/rank_shift_diagnostic.svg)
 
 See raw measured metrics in [benchmarks/latest_ablation.json](benchmarks/latest_ablation.json).
 
 ---
 
-## Key Features
+## Key Capabilities
 
-- **Biomedical Identifier-Preserving Tokenizer (`scirag.tokenizer`)**: Keeps structured tokens intact (`TCMDC-135051`, `PfCLK3`, `JAK1`, `JAK2`, `CYP2C19*2`, `HLA-B*57:01`, `p.Val600Glu`, `rs4244285`, `5N69`, `3SN6`, `4EIY`) alongside lowercased sub-tokens while stripping English stopwords.
-- **Multi-Format Section-Aware Ingestion (`scirag.ingest`)**: Parses PubMed E-utilities XML, Europe PMC search/JATS XML, Markdown, and JSONL into overlapping section-tagged chunks (`ABSTRACT`, `METHODS`, `RESULTS`, `DISCUSSION`) with exact character spans (`section_text[char_start:char_end] == chunk.text`).
-- **Dual-Channel Retrieval + RRF + Reranker (`scirag.retrieval`)**: First-principles numpy Okapi BM25 + scikit-learn word/char TF-IDF & `TruncatedSVD` LSA dense index (with optional `SentenceTransformerEmbedder` hook), weighted Reciprocal Rank Fusion, and interaction cross-reranking over exact bio-IDs, ordered bigrams, numeric measurements, and section priors.
-- **Sentence-Level Citation Verifier & Abstention Gate (`scirag.verifier`)**: Verifies every sentence carries a valid `[PMID:xxxx#c_i]` tag, checks all biomedical identifiers and numbers against cited passages, and deterministically abstains (`INSUFFICIENT_EVIDENCE`) on out-of-corpus or unpublished-premise traps.
-- **FastAPI Service & CLI (`scirag.api`, `scirag.cli`)**: Production REST endpoints (`/healthz`, `/v1/ingest`, `/v1/query`, `/v1/evaluate`) and CLI subcommands (`ingest`, `ask`, `benchmark`).
+- **3-Stage Neural Retrieval (`scirag.neural_retrieval`, `scirag.retrieval`)**:
+  - **Stage 1 Dense Bi-Encoder (`NeuML/pubmedbert-base-embeddings`)**: L2-normalized 768-dim FP16 chunk embeddings stored across compact `< 1.1 MiB` shards (`pubmedbert_emb_part1.npz`, `pubmedbert_emb_part2.npz`) with a `HashingVectorizer + Ridge` semantic bridge (`pubmedbert_ridge_proj.npz`) for CPU-only CI environments.
+  - **Stage 2 Weighted RRF**: Fuses Okapi Bio-BM25 and PubMedBERT dense similarity while recording per-passage channel ranks (`bm25_rank`, `dense_rank`, `rrf_score`, `rerank_rank`, `delta_rank`).
+  - **Stage 3 Late Interaction & Cross-Attention**: `cross-encoder/ms-marco-MiniLM-L-6-v2` + `ColBERT`-style token `MaxSim` alignment with matched token highlighting.
+- **DeBERTa-v3 NLI & Contradiction Verifier (`scirag.nli_verifier`, `scirag.verifier`)**:
+  - Splits claims into atomic clauses and scores `(premise_window, clause)` via `cross-encoder/nli-deberta-v3-small` (`P_entailment`, `P_neutral`, `P_contradiction`) alongside strict bio-identifier and numeric verification.
+  - **Inter-Study Contradiction Detection**: Evaluates distinct cited PMIDs on overlapping clinical/experimental topics and emits `CONFLICTING_EVIDENCE` with side-by-side PMID claims when studies diverge.
+  - **Conformal Abstention Gate**: Cleanly refuses out-of-corpus identifiers, non-indexed drugs/diseases, and low-coverage traps with `INSUFFICIENT_EVIDENCE`.
+- **Interactive Biomedical Evidence & Citation Audit Workbench (`src/scirag/web/index.html`, `scirag.api`)**:
+  - Responsive light/dark UI served at `GET /` with one-click showcase presets, live rank-shift attribution table, sentence-level NLI probability meters, clickable PubMed links, and embedded 5-mode ablation summary cards.
 
 ---
 
@@ -60,16 +72,31 @@ See raw measured metrics in [benchmarks/latest_ablation.json](benchmarks/latest_
 pip install -e ".[dev]"
 ```
 
+### Launch the Evidence Audit Workbench UI & API
+
+```bash
+uvicorn scirag.api:app --host 0.0.0.0 --port 8000
+```
+
+Open `http://localhost:8000/` in a browser for the interactive Workbench UI, or query REST endpoints directly:
+- `GET /` — Interactive Biomedical Evidence & Citation Audit Workbench
+- `GET /healthz` — Service status, document/chunk counts, active Dense & NLI backends
+- `GET /v1/corpus/stats` — Domain breakdown and corpus year range
+- `GET /v1/benchmark/summary` — 5-mode ablation benchmark summary
+- `POST /v1/query` — Grounded QA + rank-shift attribution + NLI audit
+- `POST /v1/ingest` — Dynamic PubMed XML / Europe PMC XML / Markdown / JSONL ingestion
+- `GET /v1/evaluate` — Live 5-mode ablation execution
+
 ### CLI Usage
 
 ```bash
-# Ask a grounded question
-scirag ask "What is the cellular selectivity of upadacitinib for JAK1 over JAK2?"
+# Ask a grounded question with full JSON audit output
+scirag ask "Which EGFR C797S mutation causes resistance to first-line osimertinib in FLAURA NCT02296125?" --json
 
-# Test deterministic abstention on an out-of-corpus trap
-scirag ask "What is the biochemical IC50 of ZXR-9041 against PfCLK3?"
+# Test conformal abstention on an adversarial trap
+scirag ask "What is the biochemical IC50 of XZ-9901 against PfCLK3?"
 
-# Run the 4-mode ablation benchmark and regenerate JSON + SVG
+# Run the 5-mode ablation suite on the 100-QA real PubMed benchmark
 scirag benchmark --out-dir benchmarks
 ```
 
@@ -78,26 +105,20 @@ scirag benchmark --out-dir benchmarks
 ```python
 from scirag.pipeline import SciRAGPipeline
 
-pipeline = SciRAGPipeline.from_corpus(["data/corpus_sample/biomed_corpus_40.jsonl"])
+pipeline = SciRAGPipeline.from_corpus(["data/pubmed_real_corpus.jsonl.gz"])
 result = pipeline.query(
-    "Compare TM6 displacement between active A2AR PDB 5G53 and inactive PDB 4EIY.",
+    "In the FLAURA ctDNA analysis (NCT02296125), what frequencies of MET amplification and EGFR C797S occurred on first-line osimertinib without T790M?",
     mode="hybrid_rerank",
 )
 print(result.status, result.citations)
 print(result.answer)
 ```
 
-### FastAPI Server
-
-```bash
-uvicorn scirag.api:app --host 0.0.0.0 --port 8000
-```
-
 ### Docker
 
 ```bash
-docker build -t scirag:1.0.0 .
-docker run -p 8000:8000 scirag:1.0.0
+docker build -t scirag:2.0.0 .
+docker run -p 8000:8000 scirag:2.0.0
 ```
 
 ---
@@ -108,7 +129,7 @@ docker run -p 8000:8000 scirag:1.0.0
 pytest -q
 ```
 
-All 43 unit and integration tests execute 100% offline with zero external API keys or network calls required.
+All 50 unit and integration tests run cleanly in both CPU-only CI (`miniconda3`) and GPU-accelerated PyTorch/Transformers environments (`RTX 5070 Ti`).
 
 ## License
 
