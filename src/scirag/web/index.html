@@ -12,7 +12,7 @@
       }
     } catch (_) {}
   </script>
-  <title>SciRAG v2.0 Biomedical Evidence — Editorial Journal &amp; Live Claim Cross-Examiner</title>
+  <title>SciRAG v2.0 Biomedical Evidence</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -20,7 +20,6 @@
     :root {
       color-scheme: light dark;
 
-      /* Archival Paper (Light) & Archive Reading Room (Dark) */
       --bg-light: #FAF7F0;
       --bg-dark: #161412;
       --surface-light: #FFFFFF;
@@ -158,7 +157,7 @@
       margin: 0;
       font-family: var(--font-sans);
       font-size: 1rem;
-      line-height: 1.6;
+      line-height: 1.55;
       background-color: var(--bg);
       color: var(--text);
       overflow-wrap: break-word;
@@ -183,72 +182,142 @@
     .page-shell {
       max-inline-size: 80rem;
       margin-inline: auto;
-      padding: 1.25rem 1.25rem 3.5rem;
+      padding: 1rem 1.25rem 3rem;
     }
 
-    /* Editorial Double-Rule Masthead */
+    /* Header & Top Controls */
     header.masthead {
-      padding-block: 0.75rem 1.35rem;
-      border-block-end: 3px double var(--border-strong);
-      margin-block-end: 1.5rem;
+      padding-block: 0.5rem 1.1rem;
+      border-block-end: 2px solid var(--border-strong);
+      margin-block-end: 1.25rem;
     }
 
-    .masthead-dateline {
+    .masthead-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem;
-      padding-block-end: 0.75rem;
-      border-block-end: 1px solid var(--border);
-      margin-block-end: 1rem;
+      gap: 0.85rem;
     }
 
-    .byline-kicker {
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
+    .brand-block h1 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(1.65rem, 1.35rem + 1.1vw, 2.15rem);
       font-weight: 600;
-      letter-spacing: 0.06em;
-      color: var(--accent);
-      text-transform: uppercase;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
     }
 
-    .masthead-controls {
+    .brand-sub {
+      margin: 0.25rem 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .topbar-controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
     }
 
-    .meta-pill {
+    .control-select {
+      min-block-size: 2.15rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 0.3rem;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .model-popover {
+      position: relative;
+    }
+
+    .model-popover summary {
+      list-style: none;
       display: inline-flex;
       align-items: center;
-      gap: 0.35rem;
-      min-block-size: 2rem;
-      padding: 0.2rem 0.65rem;
-      border-radius: 0.25rem;
-      border: 1px solid var(--border);
-      background: var(--surface-alt);
-      font-family: var(--font-mono);
-      font-size: 0.76rem;
-      font-weight: 500;
+      gap: 0.4rem;
+      min-block-size: 2.15rem;
+      padding: 0.25rem 0.7rem;
+      border-radius: 0.3rem;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
       color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .model-popover summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .model-popover-panel {
+      position: absolute;
+      inset-inline-end: 0;
+      inset-block-start: calc(100% + 0.35rem);
+      z-index: 30;
+      inline-size: min(20rem, 90vw);
+      padding: 0.85rem;
+      border-radius: 0.35rem;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .model-field label {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-block-end: 0.25rem;
+    }
+
+    .model-field input,
+    .model-field select {
+      inline-size: 100%;
+      min-block-size: 2.1rem;
+      padding: 0.3rem 0.55rem;
+      border-radius: 0.25rem;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+    }
+
+    .model-hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin: 0;
     }
 
     .theme-segmented {
       display: inline-flex;
       border: 1px solid var(--border-strong);
-      border-radius: 0.35rem;
+      border-radius: 0.3rem;
       background: var(--surface-alt);
-      padding: 0.15rem;
-      gap: 0.15rem;
+      padding: 0.12rem;
+      gap: 0.12rem;
     }
 
     .theme-segmented button {
-      min-block-size: 2rem;
-      padding: 0.25rem 0.65rem;
+      min-block-size: 1.9rem;
+      padding: 0.2rem 0.55rem;
       border: 0;
-      border-radius: 0.25rem;
+      border-radius: 0.22rem;
       background: transparent;
       color: var(--muted);
       font-family: var(--font-sans);
@@ -260,27 +329,28 @@
     .theme-segmented button[aria-pressed="true"] {
       background: var(--surface);
       color: var(--text);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
       border: 1px solid var(--border);
     }
 
-    .masthead-hero h1 {
-      margin: 0;
-      font-family: var(--font-serif);
-      font-size: clamp(1.75rem, 1.35rem + 1.6vw, 2.55rem);
-      font-weight: 600;
-      line-height: 1.16;
-      letter-spacing: -0.02em;
-      text-wrap: balance;
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-block-start: 0.65rem;
     }
 
-    .masthead-deck {
-      margin: 0.6rem 0 0;
-      max-inline-size: 65ch;
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.15rem 0.55rem;
+      border-radius: 0.25rem;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 500;
       color: var(--muted);
-      font-size: 0.98rem;
-      line-height: 1.58;
-      text-wrap: pretty;
     }
 
     h2, h3 {
@@ -296,6 +366,7 @@
 
     button:focus-visible,
     input:focus-visible,
+    select:focus-visible,
     textarea:focus-visible,
     a:focus-visible,
     summary:focus-visible,
@@ -304,142 +375,111 @@
       outline-offset: 2px;
     }
 
-    /* Guided Story Cards & Search Bar */
+    /* Search Band */
     .inquiry-band {
-      margin-block-end: 1.5rem;
-    }
-
-    .section-eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      font-weight: 600;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-block-end: 0.5rem;
-    }
-
-    .story-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr));
-      gap: 0.75rem;
-      margin-block-end: 1rem;
-    }
-
-    button.story-card {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.35rem;
-      min-block-size: 6.5rem;
-      padding: 0.85rem 1rem;
-      border: 1px solid var(--border);
-      border-block-start: 3px solid var(--border-strong);
-      border-radius: 0.35rem;
-      background: var(--surface);
-      color: var(--text);
-      text-align: start;
-      font-family: var(--font-sans);
-      cursor: pointer;
-      transition: border-color 140ms ease, background-color 140ms ease;
-    }
-
-    button.story-card:hover {
-      border-color: var(--accent);
-      border-block-start-color: var(--accent);
-      background: var(--surface-alt);
-    }
-
-    button.story-card[aria-pressed="true"] {
-      border-color: var(--accent);
-      border-block-start-color: var(--accent);
-      background: var(--surface-alt);
-    }
-
-    .story-kicker {
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: var(--accent);
-      letter-spacing: 0.04em;
-    }
-
-    .story-title {
-      font-family: var(--font-serif);
-      font-size: 1.05rem;
-      font-weight: 600;
-      line-height: 1.28;
-    }
-
-    .story-desc {
-      font-size: 0.84rem;
-      line-height: 1.45;
-      color: var(--muted);
+      margin-block-end: 1.25rem;
     }
 
     .search-sheet {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 0.35rem;
-      padding: 1rem 1.15rem;
+      padding: 0.95rem 1.05rem;
     }
 
     .query-form-stack {
       display: flex;
       flex-direction: column;
-      gap: 0.85rem;
+      gap: 0.7rem;
     }
 
     .field-label {
       display: block;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 600;
-      margin-block-end: 0.3rem;
+      margin-block-end: 0.25rem;
     }
 
     .search-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.65rem;
+      gap: 0.6rem;
     }
 
     input[type="search"] {
       flex: 1 1 20rem;
-      min-block-size: 3rem;
-      padding: 0.65rem 0.9rem;
+      min-block-size: 2.85rem;
+      padding: 0.55rem 0.85rem;
       border-radius: 0.3rem;
       border: 1px solid var(--border-strong);
       background: var(--bg);
       color: var(--text);
       font-family: var(--font-sans);
-      font-size: 1rem;
+      font-size: 0.98rem;
       line-height: 1.4;
     }
 
     button.btn-primary {
-      min-block-size: 2.75rem;
-      padding: 0.6rem 1.2rem;
+      min-block-size: 2.6rem;
+      padding: 0.5rem 1.15rem;
       border-radius: 0.3rem;
       border: 1px solid var(--accent);
       background: var(--accent);
       color: var(--accent-text);
       font-family: var(--font-sans);
-      font-size: 0.92rem;
+      font-size: 0.88rem;
       font-weight: 600;
       cursor: pointer;
     }
+    button.btn-primary:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
 
     button.btn-secondary {
-      min-block-size: 2.5rem;
-      padding: 0.5rem 0.95rem;
-      border-radius: 0.3rem;
+      min-block-size: 2.1rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: 0.28rem;
       border: 1px solid var(--border-strong);
       background: var(--surface-alt);
       color: var(--text);
       font-family: var(--font-sans);
-      font-size: 0.86rem;
+      font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
+    }
+
+    .try-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .try-label {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-inline-end: 0.2rem;
+    }
+
+    button.try-chip {
+      padding: 0.22rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button.try-chip:hover,
+    button.try-chip[aria-pressed="true"] {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--surface);
     }
 
     .controls-bar {
@@ -447,8 +487,8 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0.85rem;
-      padding-block-start: 0.45rem;
+      gap: 0.75rem;
+      padding-block-start: 0.5rem;
       border-block-start: 1px solid var(--border);
     }
 
@@ -459,39 +499,42 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.9rem;
+      gap: 0.8rem;
     }
 
     fieldset.mode-group legend {
       float: inline-start;
       font-family: var(--font-mono);
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 600;
       color: var(--muted);
-      margin-inline-end: 0.5rem;
-      padding-block: 0.25rem;
+      margin-inline-end: 0.4rem;
+      padding-block: 0.2rem;
     }
 
     .radio-item, .checkbox-item {
       display: inline-flex;
       align-items: center;
-      gap: 0.4rem;
-      min-block-size: 2.25rem;
-      font-size: 0.86rem;
+      gap: 0.35rem;
+      font-size: 0.82rem;
     }
 
-    /* Two-Column Editorial Workspace */
+    /* Two-Column Workspace */
     .workspace-grid {
       display: grid;
       grid-template-columns: 1fr;
       gap: 1.25rem;
       align-items: start;
-      margin-block-end: 1.5rem;
+      margin-block-end: 1.25rem;
     }
 
     @media (min-width: 62rem) {
       .workspace-grid {
         grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      }
+      aside.sticky-paper {
+        position: sticky;
+        top: 1rem;
       }
     }
 
@@ -500,45 +543,52 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 0.35rem;
-      padding: 1.25rem;
+      padding: 1.15rem;
     }
 
     .sheet-header {
       display: flex;
       flex-wrap: wrap;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
-      padding-block-end: 0.75rem;
+      padding-block-end: 0.7rem;
       border-block-end: 1px solid var(--border);
-      margin-block-end: 1rem;
+      margin-block-end: 0.9rem;
     }
 
     .sheet-header h2 {
       margin: 0;
-      font-size: 1.32rem;
+      font-size: 1.26rem;
       font-weight: 600;
+    }
+
+    .sheet-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
     }
 
     .sheet-meta {
       font-family: var(--font-mono);
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       color: var(--muted);
     }
 
-    /* Verdict Banner — Icon + Text + Color */
+    /* Verdict Banner */
     .verdict-banner {
       display: flex;
       flex-wrap: wrap;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 0.75rem;
-      padding: 0.9rem 1rem;
+      gap: 0.7rem;
+      padding: 0.85rem 0.95rem;
       border-radius: 0.3rem;
       border: 1px solid var(--border);
       border-inline-start: 4px solid var(--accent);
       background: var(--surface-alt);
-      margin-block-end: 1rem;
+      margin-block-end: 0.95rem;
     }
 
     .verdict-banner[data-status="GROUNDED"] {
@@ -559,19 +609,19 @@
     .verdict-lead {
       display: flex;
       align-items: flex-start;
-      gap: 0.65rem;
+      gap: 0.6rem;
     }
 
     .verdict-icon {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-inline-size: 1.75rem;
-      min-block-size: 1.75rem;
+      min-inline-size: 1.65rem;
+      min-block-size: 1.65rem;
       border-radius: 999px;
       border: 1px solid currentColor;
       font-weight: 700;
-      font-size: 0.92rem;
+      font-size: 0.88rem;
       flex-shrink: 0;
     }
 
@@ -583,12 +633,12 @@
 
     .verdict-title {
       font-weight: 700;
-      font-size: 0.96rem;
+      font-size: 0.94rem;
     }
 
     .verdict-sub {
       font-family: var(--font-mono);
-      font-size: 0.77rem;
+      font-size: 0.75rem;
       color: var(--muted);
       margin-block-start: 0.2rem;
     }
@@ -597,12 +647,12 @@
       display: inline-flex;
       align-items: center;
       gap: 0.3rem;
-      min-block-size: 1.65rem;
-      padding: 0.15rem 0.55rem;
+      min-block-size: 1.55rem;
+      padding: 0.12rem 0.5rem;
       border-radius: 0.25rem;
       border: 1px solid var(--border-strong);
       font-family: var(--font-mono);
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       font-weight: 600;
       background: var(--surface);
       color: var(--text);
@@ -612,18 +662,18 @@
     .status-chip.warn { color: var(--warn); border-color: var(--warn); }
     .status-chip.bad { color: var(--bad); border-color: var(--bad); }
 
-    /* Sentence-by-Sentence Brief */
+    /* Claims List */
     .brief-list {
       display: flex;
       flex-direction: column;
-      gap: 0.7rem;
-      margin-block-end: 1.25rem;
+      gap: 0.65rem;
+      margin-block-end: 1.15rem;
     }
 
     .brief-item {
       border: 1px solid var(--border);
       border-radius: 0.3rem;
-      padding: 0.85rem 0.95rem;
+      padding: 0.8rem 0.9rem;
       background: var(--bg);
       transition: border-color 120ms ease, background-color 120ms ease;
     }
@@ -643,8 +693,8 @@
       color: var(--text);
       text-align: start;
       font-family: var(--font-serif);
-      font-size: 1.07rem;
-      line-height: 1.62;
+      font-size: 1.05rem;
+      line-height: 1.58;
       max-inline-size: 65ch;
       cursor: pointer;
     }
@@ -656,12 +706,12 @@
     .footnote-badge {
       display: inline-block;
       margin-inline-start: 0.25rem;
-      padding: 0.05rem 0.35rem;
+      padding: 0.04rem 0.32rem;
       border-radius: 0.2rem;
       background: var(--surface-alt);
       border: 1px solid var(--border-strong);
       font-family: var(--font-mono);
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 600;
       color: var(--accent);
       vertical-align: super;
@@ -673,67 +723,120 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
-      margin-block-start: 0.55rem;
-      font-size: 0.8rem;
+      margin-block-start: 0.5rem;
+      font-size: 0.78rem;
     }
 
     .brief-reason {
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       color: var(--muted);
-      margin-block-start: 0.35rem;
+      margin-block-start: 0.3rem;
     }
 
     .contradiction-box {
-      margin-block-end: 1.25rem;
+      margin-block-end: 1.15rem;
       display: flex;
       flex-direction: column;
-      gap: 0.65rem;
+      gap: 0.6rem;
     }
 
     .contradiction-card {
-      padding: 0.85rem 0.95rem;
+      padding: 0.8rem 0.9rem;
       border-radius: 0.3rem;
       border: 1px solid var(--warn);
       background: var(--warn-bg);
     }
 
     .contradiction-card h3 {
-      font-size: 0.98rem;
-      margin-block-end: 0.45rem;
+      font-size: 0.96rem;
+      margin-block-end: 0.4rem;
     }
 
-    /* Live NLI Cross-Examiner Box */
-    .cross-examiner {
-      border: 1px solid var(--border-strong);
-      border-block-start: 3px solid var(--accent);
-      border-radius: 0.35rem;
+    /* ClinicalTrials.gov matches */
+    .trials-section {
+      margin-block-end: 1.15rem;
+      padding-block-start: 0.9rem;
+      border-block-start: 1px solid var(--border);
+    }
+
+    .trials-section h3 {
+      font-size: 1.06rem;
+      margin-block-end: 0.55rem;
+    }
+
+    .trials-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .trial-card {
+      padding: 0.7rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 0.3rem;
+      background: var(--bg);
+    }
+
+    .trial-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+      margin-block-end: 0.3rem;
+    }
+
+    .nct-badge {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 0.1rem 0.45rem;
+      border-radius: 0.2rem;
       background: var(--surface-alt);
-      padding: 1rem 1.05rem;
+      border: 1px solid var(--border-strong);
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .nct-badge:hover {
+      text-decoration: underline;
     }
 
-    .cross-examiner h3 {
-      font-size: 1.12rem;
+    .trial-title {
+      font-weight: 600;
+      font-size: 0.88rem;
+      line-height: 1.35;
       margin-block-end: 0.25rem;
     }
 
-    .cross-examiner-desc {
-      margin: 0 0 0.75rem;
-      font-size: 0.86rem;
+    .trial-meta {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
       color: var(--muted);
-      max-inline-size: 62ch;
+    }
+
+    /* Compact Claim Checker */
+    .cross-examiner {
+      border: 1px solid var(--border-strong);
+      border-radius: 0.35rem;
+      background: var(--surface-alt);
+      padding: 0.9rem 1rem;
+    }
+
+    .cross-examiner h3 {
+      font-size: 1.06rem;
+      margin-block-end: 0.4rem;
     }
 
     textarea.claim-input {
       inline-size: 100%;
-      min-block-size: 5.25rem;
-      padding: 0.65rem 0.8rem;
+      min-block-size: 4.5rem;
+      padding: 0.55rem 0.75rem;
       border-radius: 0.3rem;
       border: 1px solid var(--border-strong);
       background: var(--surface);
       color: var(--text);
       font-family: var(--font-serif);
-      font-size: 1rem;
-      line-height: 1.5;
+      font-size: 0.98rem;
+      line-height: 1.48;
       resize: vertical;
     }
 
@@ -742,19 +845,19 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0.65rem;
-      margin-block-start: 0.65rem;
+      gap: 0.6rem;
+      margin-block-start: 0.55rem;
     }
 
     .cross-target-note {
       font-family: var(--font-mono);
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       color: var(--muted);
     }
 
     .audit-result {
-      margin-block-start: 0.9rem;
-      padding: 0.9rem;
+      margin-block-start: 0.8rem;
+      padding: 0.8rem;
       border-radius: 0.3rem;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -763,24 +866,24 @@
     .nli-meters {
       display: grid;
       grid-template-columns: auto 1fr auto;
-      gap: 0.4rem 0.65rem;
+      gap: 0.35rem 0.6rem;
       align-items: center;
-      margin-block: 0.65rem;
+      margin-block: 0.55rem;
       font-family: var(--font-mono);
-      font-size: 0.78rem;
+      font-size: 0.76rem;
     }
 
     progress {
       inline-size: 100%;
-      block-size: 0.55rem;
+      block-size: 0.5rem;
     }
 
     .token-chip {
       display: inline-block;
-      padding: 0.14rem 0.45rem;
-      margin: 0.15rem 0.25rem 0 0;
+      padding: 0.12rem 0.4rem;
+      margin: 0.15rem 0.2rem 0 0;
       border-radius: 0.2rem;
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       font-family: var(--font-mono);
       background: var(--surface-alt);
       border: 1px solid var(--border);
@@ -796,13 +899,12 @@
       color: var(--ok);
     }
 
-    /* Right Column: PubMed Offprint Reader */
+    /* Right Column: Source Paper */
     .offprint-card {
       border: 1px solid var(--border);
       border-radius: 0.3rem;
       background: var(--bg);
-      padding: 1.1rem;
-      margin-block-end: 1.1rem;
+      padding: 1rem;
     }
 
     .offprint-topbar {
@@ -816,44 +918,21 @@
 
     .offprint-venue {
       font-family: var(--font-mono);
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 600;
       color: var(--accent);
     }
 
-    .offprint-title {
-      font-family: var(--font-serif);
-      font-size: 1.28rem;
-      font-weight: 600;
-      line-height: 1.28;
-      margin: 0 0 0.45rem;
-      text-wrap: balance;
-    }
-
-    .offprint-authors {
-      font-size: 0.84rem;
-      color: var(--muted);
-      margin-block-end: 0.85rem;
-    }
-
-    .offprint-abstract {
-      font-family: var(--font-serif);
-      font-size: 1rem;
-      line-height: 1.66;
-      max-inline-size: 65ch;
-      text-wrap: pretty;
-    }
-
-    .offprint-abstract mark {
-      background: var(--mark-bg);
-      color: var(--mark-text);
-      padding: 0.05rem 0.2rem;
-      border-radius: 0.15rem;
+    .offprint-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
     }
 
     .pubmed-ext-link {
       font-family: var(--font-mono);
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 600;
       color: var(--accent);
       text-decoration: none;
@@ -862,48 +941,49 @@
       text-decoration: underline;
     }
 
-    /* 4-Step Pipeline Explainer */
-    .pipeline-steps {
-      border: 1px solid var(--border);
-      border-radius: 0.3rem;
-      background: var(--surface-alt);
-      padding: 0.95rem 1rem;
+    .offprint-title {
+      font-family: var(--font-serif);
+      font-size: 1.24rem;
+      font-weight: 600;
+      line-height: 1.28;
+      margin: 0 0 0.45rem;
+      text-wrap: balance;
     }
 
-    .pipeline-steps h3 {
-      font-size: 1.02rem;
-      margin-block-end: 0.55rem;
+    .offprint-authors {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-block-end: 0.8rem;
     }
 
-    .pipeline-ol {
-      margin: 0;
-      padding-inline-start: 1.2rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.45rem;
-      font-size: 0.85rem;
-      line-height: 1.5;
+    .offprint-abstract {
+      font-family: var(--font-serif);
+      font-size: 0.99rem;
+      line-height: 1.65;
+      max-inline-size: 65ch;
+      text-wrap: pretty;
     }
 
-    .pipeline-ol strong {
-      font-family: var(--font-mono);
-      font-size: 0.8rem;
-      color: var(--accent);
+    .offprint-abstract mark {
+      background: var(--mark-bg);
+      color: var(--mark-text);
+      padding: 0.04rem 0.16rem;
+      border-radius: 0.15rem;
     }
 
-    /* Collapsible Secondary Sections */
+    /* Collapsible Diagnostics Drawers */
     details.drawer-panel {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 0.35rem;
-      margin-block-end: 1rem;
+      margin-block-end: 0.85rem;
     }
 
     details.drawer-panel summary {
-      min-block-size: 3rem;
-      padding: 0.75rem 1.15rem;
+      min-block-size: 2.75rem;
+      padding: 0.65rem 1.05rem;
       font-family: var(--font-serif);
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       font-weight: 600;
       cursor: pointer;
       list-style: none;
@@ -920,7 +1000,7 @@
     details.drawer-panel summary::after {
       content: "+ Expand";
       font-family: var(--font-mono);
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 600;
       color: var(--accent);
     }
@@ -930,20 +1010,19 @@
     }
 
     .drawer-body {
-      padding: 0 1.15rem 1.15rem;
+      padding: 0 1.05rem 1.05rem;
       border-block-start: 1px solid var(--border);
     }
 
     .drawer-body h3 {
-      font-size: 1.05rem;
-      margin: 0.9rem 0 0.6rem;
+      font-size: 1rem;
+      margin: 0.85rem 0 0.55rem;
     }
 
-    /* Responsive Accessible Tables */
     .table-wrapper {
       overflow: auto;
       max-inline-size: 100%;
-      max-block-size: 28rem;
+      max-block-size: 26rem;
       container-type: inline-size;
       border: 1px solid var(--border);
       border-radius: 0.3rem;
@@ -953,15 +1032,15 @@
       inline-size: 100%;
       border-collapse: separate;
       border-spacing: 0;
-      font-size: 0.86rem;
+      font-size: 0.84rem;
     }
 
     table caption {
       text-align: start;
       font-family: var(--font-mono);
       font-weight: 600;
-      font-size: 0.78rem;
-      padding: 0.65rem 0.75rem;
+      font-size: 0.76rem;
+      padding: 0.55rem 0.7rem;
       color: var(--muted);
       background: var(--surface);
     }
@@ -972,15 +1051,15 @@
       z-index: 2;
       background: var(--surface-alt);
       text-align: start;
-      padding: 0.6rem 0.75rem;
+      padding: 0.55rem 0.7rem;
       border-block-end: 1px solid var(--border-strong);
       font-family: var(--font-mono);
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       text-wrap: balance;
     }
 
     tbody th, tbody td {
-      padding: 0.65rem 0.75rem;
+      padding: 0.55rem 0.7rem;
       border-block-end: 1px solid var(--border);
       vertical-align: top;
     }
@@ -1017,7 +1096,7 @@
 
       table.rank-table tr,
       table.ablation-table tr {
-        margin: 0.65rem;
+        margin: 0.6rem;
         border: 1px solid var(--border);
         border-radius: 0.3rem;
       }
@@ -1030,10 +1109,10 @@
       }
 
       table.rank-table td:nth-child(2)::before { content: "BM25 Rank: "; font-weight: 600; }
-      table.rank-table td:nth-child(3)::before { content: "PubMedBERT Rank: "; font-weight: 600; }
+      table.rank-table td:nth-child(3)::before { content: "Dense Rank: "; font-weight: 600; }
       table.rank-table td:nth-child(4)::before { content: "RRF Score: "; font-weight: 600; }
-      table.rank-table td:nth-child(5)::before { content: "Stage-3 Rerank: "; font-weight: 600; }
-      table.rank-table td:nth-child(6)::before { content: "ColBERT MaxSim: "; font-weight: 600; }
+      table.rank-table td:nth-child(5)::before { content: "Rerank: "; font-weight: 600; }
+      table.rank-table td:nth-child(6)::before { content: "MaxSim: "; font-weight: 600; }
 
       table.ablation-table td:nth-child(2)::before { content: "Recall@5: "; font-weight: 600; }
       table.ablation-table td:nth-child(3)::before { content: "MRR@10: "; font-weight: 600; }
@@ -1046,37 +1125,37 @@
 
     .ablation-cards {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
-      gap: 0.75rem;
-      margin-block-end: 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+      gap: 0.65rem;
+      margin-block-end: 0.9rem;
     }
 
     .metric-card {
       border: 1px solid var(--border);
       border-radius: 0.3rem;
-      padding: 0.8rem 0.9rem;
+      padding: 0.7rem 0.85rem;
       background: var(--surface-alt);
     }
 
     .metric-card .metric-mode {
       font-family: var(--font-serif);
       font-weight: 600;
-      font-size: 0.98rem;
+      font-size: 0.94rem;
     }
 
     .metric-card .metric-val {
       font-family: var(--font-mono);
-      font-size: 1.08rem;
+      font-size: 1rem;
       font-weight: 600;
       color: var(--accent);
-      margin-block: 0.25rem;
+      margin-block: 0.2rem;
     }
 
     .metric-card .metric-sub {
       font-family: var(--font-mono);
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       color: var(--muted);
-      line-height: 1.45;
+      line-height: 1.4;
     }
 
     .visually-hidden:where(:not(:focus-within, :active)) {
@@ -1092,93 +1171,112 @@
     }
 
     footer.colophon {
-      margin-block-start: 2rem;
-      padding-block-start: 1rem;
+      margin-block-start: 1.75rem;
+      padding-block-start: 0.85rem;
       border-block-start: 1px solid var(--border);
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       gap: 0.5rem;
       color: var(--muted);
-      font-size: 0.84rem;
+      font-size: 0.82rem;
+    }
+    footer.colophon a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+    footer.colophon a:hover {
+      color: var(--accent);
+      text-decoration: underline;
     }
   </style>
 </head>
 <body>
-  <a href="#main-workspace" class="skip-link">Skip to Clinical Brief &amp; Offprint Reader</a>
+  <a href="#main-workspace" class="skip-link">Skip to workspace</a>
 
   <div class="page-shell">
     <header class="masthead">
-      <div class="masthead-dateline">
-        <span class="byline-kicker">RESEARCH INSTRUMENT &middot; BY SAQER AL-DATHAN (KCL PHARMACOLOGY &middot; QMUL AI DRUG DISCOVERY)</span>
-        <div class="masthead-controls">
-          <span class="meta-pill" id="corpus-pill">Loading corpus&hellip;</span>
-          <span class="meta-pill" id="backend-pill">NLI: checking&hellip;</span>
+      <div class="masthead-bar">
+        <div class="brand-block">
+          <h1>SciRAG</h1>
+          <p class="brand-sub">PubMed, Europe PMC, and ClinicalTrials.gov retrieval with NLI claim verification.</p>
+        </div>
+
+        <div class="topbar-controls">
+          <label for="source-select" class="visually-hidden">Evidence source</label>
+          <select id="source-select" class="control-select" aria-label="Evidence source">
+            <option value="live" selected>Live PubMed + Trials</option>
+            <option value="local">Benchmark Corpus (512)</option>
+          </select>
+
+          <details class="model-popover" id="model-popover">
+            <summary id="model-summary">Model: Extractive · No key</summary>
+            <div class="model-popover-panel">
+              <div class="model-field">
+                <label for="llm-provider-select">Summarizer</label>
+                <select id="llm-provider-select">
+                  <option value="extractive" selected>Extractive · No key</option>
+                  <option value="gemini">Gemini</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="ollama">Ollama local</option>
+                </select>
+              </div>
+              <div class="model-field" id="llm-key-wrap" hidden>
+                <label for="llm-key-input">API Key (session only)</label>
+                <input type="password" id="llm-key-input" autocomplete="off" placeholder="Optional if env var is set">
+              </div>
+              <div class="model-field" id="llm-model-wrap" hidden>
+                <label for="llm-model-input">Model ID</label>
+                <input type="text" id="llm-model-input" autocomplete="off" placeholder="Default model">
+              </div>
+              <p class="model-hint">Keys stay in memory for this tab only and are never saved.</p>
+            </div>
+          </details>
+
           <div class="theme-segmented" role="group" aria-label="Theme appearance">
             <button type="button" data-theme-choice="light" aria-pressed="false">Paper</button>
-            <button type="button" data-theme-choice="dark" aria-pressed="false">Reading Room</button>
+            <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
             <button type="button" data-theme-choice="auto" aria-pressed="true" id="theme-auto-btn">Auto</button>
           </div>
         </div>
       </div>
 
-      <div class="masthead-hero">
-        <h1>SciRAG v2.0 &mdash; Biomedical Evidence &amp; Live Claim Cross-Examiner</h1>
-        <p class="masthead-deck">
-          Standard LLM chatbots often conflate drug-target alleles, misquote trial percentages, or invent answers when a compound is absent from the literature. SciRAG retrieves verbatim PubMed abstracts across hybrid lexical and neural dense channels, cross-examines every claim against source text with DeBERTa-v3 NLI, and refuses to guess via conformal abstention.
-        </p>
+      <div class="status-strip">
+        <span class="meta-pill" id="corpus-pill">Loading corpus&hellip;</span>
+        <span class="meta-pill" id="backend-pill">NLI: checking&hellip;</span>
       </div>
     </header>
 
     <main id="main-workspace" tabindex="-1">
-      <section class="inquiry-band" aria-labelledby="stories-heading">
-        <div class="section-eyebrow" id="stories-heading">Guided Clinical &amp; Pharmacology Cases (One-Click Audit)</div>
-        <div class="story-grid" id="presets-container">
-          <button type="button" class="story-card" data-story-id="flaura" data-default-pmid="36849494" data-preset="In the FLAURA ctDNA analysis (NCT02296125), what frequencies of MET amplification and EGFR C797S occurred on first-line osimertinib without T790M?">
-            <span class="story-kicker">01 &middot; LUNG CANCER (FLAURA &middot; NCT02296125)</span>
-            <span class="story-title">First-Line Osimertinib Resistance</span>
-            <span class="story-desc">What drives first-line osimertinib resistance when T790M disappears?</span>
-          </button>
-
-          <button type="button" class="story-card" data-story-id="dapt" data-default-pmid="36883613" data-preset="In dual-antiplatelet therapy (DAPT) with aspirin and a P2Y12 inhibitor, how does de-escalation balance ischaemic cerebrovascular risk vs bleeding risk?">
-            <span class="story-kicker">02 &middot; STROKE &amp; ANTIPLATELET (CHANCE / POINT PARADIGM)</span>
-            <span class="story-title">Dual Antiplatelet vs. Aspirin</span>
-            <span class="story-desc">Dual antiplatelet vs. aspirin in minor stroke &amp; ACS: ischaemic benefit vs. bleed risk</span>
-          </button>
-
-          <button type="button" class="story-card" data-story-id="pfclk3" data-default-pmid="39441986" data-preset="What potency does covalent PfCLK3 Cys368 inhibitor compound 4 achieve relative to TCMDC-135051?">
-            <span class="story-kicker">03 &middot; MALARIA COVALENT KINASE (PfCLK3 Cys368)</span>
-            <span class="story-title">Covalent Kinase Selectivity</span>
-            <span class="story-desc">Covalent inhibitor compound 4 potency vs. reversible lead TCMDC-135051</span>
-          </button>
-
-          <button type="button" class="story-card" data-story-id="trap" data-default-pmid="" data-preset="What is the biochemical IC50 of fabricated compound XZ-9901 against PfCLK3?">
-            <span class="story-kicker">04 &middot; OUT-OF-CORPUS SAFETY TRAP</span>
-            <span class="story-title">Fictional Compound XZ-9901</span>
-            <span class="story-desc">Ask about fictional compound XZ-9901 &rarr; Watch Conformal Abstention refuse to guess</span>
-          </button>
-        </div>
-
+      <section class="inquiry-band" aria-label="Search biomedical literature">
         <div class="search-sheet">
           <search>
-            <form id="query-form" action="/v1/query" method="POST" class="query-form-stack">
-              <div>
-                <label class="field-label" for="query-input">Interrogate the PubMed Corpus (mutations, alleles, trial outcomes, mechanisms)</label>
-                <div class="search-row">
-                  <input
-                    type="search"
-                    id="query-input"
-                    name="query"
-                    required
-                    minlength="2"
-                    autocorrect="off"
-                    autocapitalize="none"
-                    spellcheck="false"
-                    enterkeyhint="search"
-                    value="In the FLAURA ctDNA analysis (NCT02296125), what frequencies of MET amplification and EGFR C797S occurred on first-line osimertinib without T790M?"
-                  >
-                  <button type="submit" class="btn-primary" id="submit-btn">Run Evidence Audit</button>
-                </div>
+            <form id="query-form" action="/v1/live-query" method="POST" class="query-form-stack">
+              <div class="search-row">
+                <label class="visually-hidden" for="query-input">Search biomedical query</label>
+                <input
+                  type="search"
+                  id="query-input"
+                  name="query"
+                  required
+                  minlength="2"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  enterkeyhint="search"
+                  placeholder="Search any drug, target, trial, or condition..."
+                  value=""
+                >
+                <button type="submit" class="btn-primary" id="submit-btn">Search</button>
+              </div>
+
+              <div class="try-row" aria-label="Example queries">
+                <span class="try-label">Try:</span>
+                <button type="button" class="try-chip" data-query="Mavacamten obstructive HCM">Mavacamten obstructive HCM</button>
+                <button type="button" class="try-chip" data-query="Semaglutide HFpEF">Semaglutide HFpEF</button>
+                <button type="button" class="try-chip" data-query="FLAURA osimertinib C797S">FLAURA osimertinib C797S</button>
+                <button type="button" class="try-chip" data-query="PCSK9 base editing">PCSK9 base editing</button>
+                <button type="button" class="try-chip" data-query="XZ-9901">XZ-9901</button>
               </div>
 
               <div class="controls-bar">
@@ -1186,7 +1284,7 @@
                   <legend>Retrieval</legend>
                   <span class="radio-item">
                     <input type="radio" id="mode-hybrid-rerank" name="mode" value="hybrid_rerank" checked>
-                    <label for="mode-hybrid-rerank">Full Neural Hybrid</label>
+                    <label for="mode-hybrid-rerank">Hybrid Rerank</label>
                   </span>
                   <span class="radio-item">
                     <input type="radio" id="mode-hybrid" name="mode" value="hybrid">
@@ -1194,17 +1292,17 @@
                   </span>
                   <span class="radio-item">
                     <input type="radio" id="mode-dense" name="mode" value="dense">
-                    <label for="mode-dense">PubMedBERT Dense</label>
+                    <label for="mode-dense">Dense</label>
                   </span>
                   <span class="radio-item">
                     <input type="radio" id="mode-bm25" name="mode" value="bm25">
-                    <label for="mode-bm25">Bio-BM25</label>
+                    <label for="mode-bm25">BM25</label>
                   </span>
                 </fieldset>
 
                 <div class="checkbox-item">
                   <input type="checkbox" id="gate-toggle" name="enable_gate" checked>
-                  <label for="gate-toggle">Conformal Abstention &amp; Contradiction Gate</label>
+                  <label for="gate-toggle">Abstention gate</label>
                 </div>
               </div>
             </form>
@@ -1215,19 +1313,25 @@
       <div id="live-status" role="status" aria-live="polite" class="visually-hidden"></div>
 
       <div class="workspace-grid">
-        <!-- Left Column: Clinical Brief & Live NLI Cross-Examiner -->
+        <!-- Left Column: Summary, Claims, Trials & Claim Checker -->
         <section class="editorial-sheet" aria-labelledby="brief-heading">
           <div class="sheet-header">
-            <h2 id="brief-heading">Clinical Brief &amp; Citation Audit</h2>
-            <span class="sheet-meta" id="brief-metrics">Awaiting query&hellip;</span>
+            <div>
+              <h2 id="brief-heading">Summary &amp; verified claims</h2>
+              <span class="sheet-meta" id="brief-metrics">Ready</span>
+            </div>
+            <div class="sheet-actions">
+              <button type="button" class="btn-secondary" id="copy-bibtex-btn" disabled>Copy BibTeX</button>
+              <button type="button" class="btn-secondary" id="copy-md-btn" disabled>Copy Markdown</button>
+            </div>
           </div>
 
           <div class="verdict-banner" id="verdict-banner" data-status="GROUNDED">
             <div class="verdict-lead">
               <span class="verdict-icon" id="verdict-icon" aria-hidden="true">&#10003;</span>
               <div>
-                <div class="verdict-title" id="verdict-title">Ready to Cross-Examine PubMed Evidence</div>
-                <div class="verdict-sub" id="verdict-sub">Select a story card above or submit any pharmacology question.</div>
+                <div class="verdict-title" id="verdict-title">Enter a query or pick an example above</div>
+                <div class="verdict-sub" id="verdict-sub">Live PubMed, Europe PMC, and ClinicalTrials.gov retrieval enabled.</div>
               </div>
             </div>
             <span class="status-chip ok" id="status-badge">READY</span>
@@ -1235,85 +1339,76 @@
 
           <div id="brief-sentences" class="brief-list">
             <div class="brief-item">
-              <div class="brief-reason">Sentence-by-sentence claims with clickable [1] footnote badges will appear here. Click any claim to open its source PubMed offprint on the right.</div>
+              <div class="brief-reason">Verified claim sentences with citation badges will appear here. Click any claim to inspect the source paper.</div>
             </div>
           </div>
 
           <div id="contradictions-box" class="contradiction-box"></div>
 
-          <!-- Interactive Live NLI Cross-Examiner -->
-          <div class="cross-examiner" aria-labelledby="cross-examiner-heading">
-            <h3 id="cross-examiner-heading">Try Lying to SciRAG (Live NLI Cross-Examiner)</h3>
-            <p class="cross-examiner-desc">
-              Edit any biomedical assertion below—change a mutation, trial drug, or percentage—and watch DeBERTa-v3 NLI &amp; identifier grounding audit it against the source PubMed paper in real time.
-            </p>
-            <label class="field-label" for="custom-claim-input">Claim to Cross-Examine</label>
+          <div class="trials-section" id="trials-section" hidden>
+            <h3>ClinicalTrials.gov matches</h3>
+            <div id="trials-list" class="trials-list"></div>
+          </div>
+
+          <div class="cross-examiner" aria-labelledby="claim-check-heading">
+            <h3 id="claim-check-heading">Check a claim</h3>
+            <label class="visually-hidden" for="custom-claim-input">Claim to verify</label>
             <textarea
               id="custom-claim-input"
               class="claim-input"
               spellcheck="false"
+              placeholder="Enter any biomedical claim to verify against the active paper or corpus..."
             >EGFR T790M is the most frequent acquired resistance mechanism (55%) to first-line osimertinib in the FLAURA trial.</textarea>
             <div class="cross-actions">
-              <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
-                <button type="button" class="btn-primary" id="verify-claim-btn">Cross-Examine Claim Against PubMed</button>
-                <button type="button" class="btn-secondary" id="reset-lie-btn">Reset False FLAURA Claim</button>
-              </div>
-              <span class="cross-target-note" id="audit-target-note">Target: PMID 36849494 (or corpus search)</span>
+              <button type="button" class="btn-primary" id="verify-claim-btn">Verify claim</button>
+              <span class="cross-target-note" id="audit-target-note">Target: PMID 36849494</span>
             </div>
-
             <div id="claim-audit-result" class="audit-result" hidden></div>
           </div>
         </section>
 
-        <!-- Right Column: PubMed Offprint Reader -->
-        <aside class="editorial-sheet" aria-labelledby="offprint-heading">
+        <!-- Right Column: Sticky Source Paper -->
+        <aside class="editorial-sheet sticky-paper" aria-labelledby="offprint-heading">
           <div class="sheet-header">
-            <h2 id="offprint-heading">PubMed Offprint Reader</h2>
-            <span class="sheet-meta" id="offprint-selector-note">Click any claim or footnote to inspect</span>
+            <h2 id="offprint-heading">Source paper</h2>
+            <span class="sheet-meta" id="offprint-selector-note">Click any claim or passage</span>
           </div>
 
           <article class="offprint-card" id="offprint-card">
             <div class="offprint-topbar">
-              <span class="offprint-venue" id="offprint-venue">LOADING OFFPRINT&hellip;</span>
-              <a class="pubmed-ext-link" id="offprint-link" href="https://pubmed.ncbi.nlm.nih.gov/36849494/" target="_blank" rel="noopener noreferrer">Open on PubMed &#8599;</a>
+              <span class="offprint-venue" id="offprint-venue">LOADING&hellip;</span>
+              <div class="offprint-links">
+                <a class="pubmed-ext-link" id="offprint-pdf-link" href="#" target="_blank" rel="noopener noreferrer" hidden>PDF &#8599;</a>
+                <a class="pubmed-ext-link" id="offprint-link" href="https://pubmed.ncbi.nlm.nih.gov/36849494/" target="_blank" rel="noopener noreferrer">PubMed &#8599;</a>
+              </div>
             </div>
-            <h3 class="offprint-title" id="offprint-title">Loading PubMed record&hellip;</h3>
+            <h3 class="offprint-title" id="offprint-title">Loading paper&hellip;</h3>
             <div class="offprint-authors" id="offprint-authors"></div>
             <div class="offprint-abstract" id="offprint-abstract"></div>
           </article>
-
-          <div class="pipeline-steps" aria-labelledby="pipeline-explainer-heading">
-            <h3 id="pipeline-explainer-heading">How SciRAG Audits Every Claim (4-Stage Pipeline)</h3>
-            <ol class="pipeline-ol">
-              <li><strong>1,522 Chunks:</strong> Section-aware overlapping PubMed spans preserving gene alleles, NCT IDs, and IC50/HR units.</li>
-              <li><strong>BM25 + PubMedBERT RRF:</strong> Exact identifier matching fused with biomedical dense semantic similarity via Reciprocal Rank Fusion.</li>
-              <li><strong>ColBERT MaxSim + MiniLM:</strong> Token-level late interaction and cross-encoder reranking promote exact mechanistic evidence.</li>
-              <li><strong>DeBERTa-v3 NLI + Conformal Gate:</strong> Scores entailment, contradiction, and numeric grounding per sentence—abstaining when out-of-corpus.</li>
-            </ol>
-          </div>
         </aside>
       </div>
 
-      <!-- Collapsible Secondary Diagnostics -->
+      <!-- Collapsible Diagnostics -->
       <details class="drawer-panel" id="rank-shift-drawer">
-        <summary><span>Live Rank-Shift Attribution Table (BM25 vs. PubMedBERT vs. RRF vs. ColBERT MaxSim)</span></summary>
+        <summary><span>Rank attribution</span></summary>
         <div class="drawer-body">
-          <h3>Stage-by-Stage Retrieval Rank Attribution</h3>
+          <h3>Stage-by-stage retrieval ranks</h3>
           <div tabindex="0" role="region" aria-labelledby="rank-table-caption" class="table-wrapper">
             <table class="rank-table">
-              <caption id="rank-table-caption">BM25 vs PubMedBERT vs Weighted RRF vs Stage-3 Cross-Encoder + ColBERT MaxSim</caption>
+              <caption id="rank-table-caption">BM25 vs Dense vs Weighted RRF vs Rerank + MaxSim</caption>
               <thead>
                 <tr>
-                  <th scope="col">PMID / Chunk &amp; Section</th>
+                  <th scope="col">Chunk &amp; Section</th>
                   <th scope="col">BM25 Rank</th>
-                  <th scope="col">PubMedBERT Rank</th>
+                  <th scope="col">Dense Rank</th>
                   <th scope="col">RRF Score</th>
-                  <th scope="col">Stage-3 Rerank (&Delta;Rank)</th>
-                  <th scope="col">ColBERT MaxSim &amp; Matched Tokens</th>
+                  <th scope="col">Rerank (&Delta;)</th>
+                  <th scope="col">MaxSim &amp; Terms</th>
                 </tr>
               </thead>
               <tbody id="rank-tbody">
-                <tr><td colspan="6">Run a query above to populate passage rank shifts.</td></tr>
+                <tr><td colspan="6">Run a query to view passage rank attribution.</td></tr>
               </tbody>
             </table>
           </div>
@@ -1321,15 +1416,15 @@
       </details>
 
       <details class="drawer-panel" id="ablation-drawer">
-        <summary><span>100-Query Real PubMed Ablation Benchmark (5 Pipeline Modes)</span></summary>
+        <summary><span>100-query ablation</span></summary>
         <div class="drawer-body">
-          <h3>Ablation Benchmark Summary</h3>
+          <h3>100-query benchmark summary</h3>
           <div id="ablation-cards" class="ablation-cards">
             <div class="metric-card">Loading benchmark summary&hellip;</div>
           </div>
           <div tabindex="0" role="region" aria-labelledby="ablation-table-caption" class="table-wrapper">
             <table class="ablation-table">
-              <caption id="ablation-table-caption">100-Query Evaluation Across Retrieval, Grounding, and Conformal Abstention</caption>
+              <caption id="ablation-table-caption">100-query evaluation across retrieval, grounding, and abstention</caption>
               <thead>
                 <tr>
                   <th scope="col">Pipeline Mode</th>
@@ -1352,8 +1447,8 @@
     </main>
 
     <footer class="colophon">
-      <span>SciRAG v2.0 &mdash; Editorial Scientific Journal &amp; Live Claim Cross-Examiner</span>
-      <span>Crafted by Saqer Al-Dathan &middot; Verbatim PubMed Grounding &amp; Conformal Abstention</span>
+      <span>SciRAG</span>
+      <a href="https://github.com/saqer-am" target="_blank" rel="noopener noreferrer">github.com/saqer-am</a>
     </footer>
   </div>
 
@@ -1410,16 +1505,48 @@
       const form = document.getElementById("query-form");
       const queryInput = document.getElementById("query-input");
       const submitBtn = document.getElementById("submit-btn");
+      const sourceSelect = document.getElementById("source-select");
+      const llmProviderSelect = document.getElementById("llm-provider-select");
+      const llmKeyWrap = document.getElementById("llm-key-wrap");
+      const llmKeyInput = document.getElementById("llm-key-input");
+      const llmModelWrap = document.getElementById("llm-model-wrap");
+      const llmModelInput = document.getElementById("llm-model-input");
+      const modelSummary = document.getElementById("model-summary");
       const liveStatus = document.getElementById("live-status");
       const customClaimInput = document.getElementById("custom-claim-input");
       const verifyClaimBtn = document.getElementById("verify-claim-btn");
-      const resetLieBtn = document.getElementById("reset-lie-btn");
       const auditTargetNote = document.getElementById("audit-target-note");
       const claimAuditResult = document.getElementById("claim-audit-result");
+      const copyBibtexBtn = document.getElementById("copy-bibtex-btn");
+      const copyMdBtn = document.getElementById("copy-md-btn");
 
       let activeOffprintPmid = "36849494";
       let activeHighlightTerms = ["FLAURA", "NCT02296125", "MET", "C797S", "T790M", "osimertinib", "16%", "6%"];
-      let currentQueryResult = null;
+      let currentLiveResponse = null;
+      let paperMetadataMap = {};
+
+      const PROVIDER_LABELS = {
+        extractive: "Extractive · No key",
+        gemini: "Gemini",
+        openai: "OpenAI",
+        ollama: "Ollama local",
+      };
+
+      const MODEL_PLACEHOLDERS = {
+        gemini: "gemini-2.5-flash",
+        openai: "gpt-4o-mini",
+        ollama: "qwen2.5",
+      };
+
+      function updateModelControls() {
+        const prov = llmProviderSelect.value;
+        modelSummary.textContent = `Model: ${PROVIDER_LABELS[prov] || prov}`;
+        llmKeyWrap.hidden = !(prov === "gemini" || prov === "openai");
+        llmModelWrap.hidden = prov === "extractive";
+        llmModelInput.placeholder = MODEL_PLACEHOLDERS[prov] || "Default model";
+      }
+      llmProviderSelect.addEventListener("change", updateModelControls);
+      updateModelControls();
 
       function escapeHtml(text) {
         return String(text)
@@ -1433,30 +1560,46 @@
         return String(cidOrPmid || "").replace(/^PMID:/i, "").split("#")[0].trim();
       }
 
+      const HIGHLIGHT_STOPWORDS = new Set([
+        "a", "an", "and", "are", "as", "at", "be", "been", "being", "between", "both",
+        "but", "by", "can", "could", "did", "do", "does", "during", "each", "for",
+        "from", "had", "has", "have", "having", "how", "in", "into", "is", "it", "its",
+        "may", "might", "more", "most", "no", "not", "of", "on", "or", "other", "our",
+        "out", "over", "per", "should", "such", "than", "that", "the", "their", "them",
+        "then", "there", "these", "they", "this", "those", "through", "to", "under",
+        "until", "upon", "using", "used", "was", "were", "what", "when", "where",
+        "which", "while", "who", "will", "with", "without", "would",
+        "about", "after", "against", "before", "among", "compared", "compare",
+        "contrast", "drives", "occurred", "study", "studies", "trial", "trials",
+        "patient", "patients", "treatment", "therapy", "clinical", "effect", "effects",
+        "result", "results", "outcome", "outcomes", "analysis", "mechanism", "mechanisms",
+        "based", "associated", "evaluate", "evaluated", "shows", "showed", "found"
+      ]);
+
       function extractHighlightTerms(text) {
-        const stop = new Set(["what", "which", "when", "where", "with", "from", "that", "this", "have", "were", "about", "against", "between", "after", "first", "line", "does", "compare", "contrast", "drives", "occurred", "watch", "ask", "into", "balance", "risk"]);
-        const raw = String(text || "").match(/[A-Za-z0-9][A-Za-z0-9.*-]{2,}|\b\d+(?:\.\d+)?%/g) || [];
+        const raw = String(text || "").match(/\b\d+(?:\.\d+)?%|\b\d+(?:\.\d+)?\s*(?:nM|uM|mM|mg|HR)\b|[A-Za-z0-9][A-Za-z0-9.*-]{2,}/g) || [];
         const uniq = [];
         for (const t of raw) {
-          const low = t.toLowerCase();
-          if (!stop.has(low) && !uniq.some((u) => u.toLowerCase() === low)) {
-            uniq.push(t);
+          const cleaned = t.replace(/[.,;:!?)]+$/, "");
+          const low = cleaned.toLowerCase();
+          if (cleaned.length < 3 && !/^[A-Z0-9]{2}$/.test(cleaned)) continue;
+          if (HIGHLIGHT_STOPWORDS.has(low)) continue;
+          if (!uniq.some((u) => u.toLowerCase() === low)) {
+            uniq.push(cleaned);
           }
         }
+        uniq.sort((a, b) => b.length - a.length);
         return uniq.slice(0, 14);
       }
 
       function highlightAbstractHtml(abstractText, terms) {
         const rawText = String(abstractText || "");
-        const pctAndTerms = [];
-        for (const t of terms || []) {
-          if (t && t.length >= 2) pctAndTerms.push(t);
-        }
-        const escapedPatterns = pctAndTerms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-        const combinedPattern = escapedPatterns.length
-          ? `(${escapedPatterns.join("|")}|\\b\\d+(?:\\.\\d+)?%|\\b\\d+(?:\\.\\d+)?\\s*(?:nM|uM|mM|HR)\\b)`
-          : "(\\b\\d+(?:\\.\\d+)?%|\\b\\d+(?:\\.\\d+)?\\s*(?:nM|uM|mM|HR)\\b)";
-        const rx = new RegExp(combinedPattern, "gi");
+        const filtered = (terms || []).filter((t) => t && !HIGHLIGHT_STOPWORDS.has(t.toLowerCase()) && t.length >= 2);
+        const sorted = [...filtered].sort((a, b) => b.length - a.length);
+        const escapedPatterns = sorted.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+        const quantPart = "\\b\\d+(?:\\.\\d+)?%|\\b\\d+(?:\\.\\d+)?\\s*(?:nM|uM|mM|mg|HR)\\b";
+        const body = escapedPatterns.length ? `${escapedPatterns.join("|")}|${quantPart}` : quantPart;
+        const rx = new RegExp(`(?<![A-Za-z0-9_-])(?:${body})(?![A-Za-z0-9_-])`, "gi");
 
         let out = "";
         let lastIdx = 0;
@@ -1481,29 +1624,43 @@
         auditTargetNote.textContent = `Target: PMID ${cleanPmid}`;
         const venueEl = document.getElementById("offprint-venue");
         const linkEl = document.getElementById("offprint-link");
+        const pdfEl = document.getElementById("offprint-pdf-link");
         const titleEl = document.getElementById("offprint-title");
         const authorsEl = document.getElementById("offprint-authors");
         const absEl = document.getElementById("offprint-abstract");
 
         venueEl.textContent = `LOADING PMID ${cleanPmid}\u2026`;
+        pdfEl.hidden = true;
         try {
           const resp = await fetch(`/v1/documents/${encodeURIComponent(cleanPmid)}`);
           if (!resp.ok) {
             throw new Error(`Document PMID ${cleanPmid} not found`);
           }
           const doc = await resp.json();
-          const domainLabel = (doc.domain || "biomedical").replace(/_/g, " ").toUpperCase();
-          const venueBits = [doc.journal || "PubMed", doc.year || "", domainLabel, `PMID ${doc.pmid}`].filter(Boolean);
+          const meta = paperMetadataMap[cleanPmid] || {};
+          const journal = doc.journal || meta.journal || "PubMed";
+          const year = doc.year || meta.year || "";
+          const citedBy = doc.cited_by_count ?? meta.cited_by_count;
+          const pdfUrl = doc.pdf_url || meta.pdf_url;
+
+          const venueBits = [journal, year, `PMID ${doc.pmid}`].filter(Boolean);
+          if (citedBy !== null && citedBy !== undefined) {
+            venueBits.push(`Cited by ${citedBy}`);
+          }
           venueEl.textContent = venueBits.join(" \u00B7 ");
           linkEl.href = doc.pubmed_url || `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(doc.pmid)}/`;
-          titleEl.textContent = doc.title;
+          if (pdfUrl) {
+            pdfEl.href = pdfUrl;
+            pdfEl.hidden = false;
+          }
 
-          const authors = doc.authors || [];
+          titleEl.textContent = doc.title;
+          const authors = (doc.authors && doc.authors.length) ? doc.authors : (meta.authors || []);
           authorsEl.textContent = authors.length > 6
             ? `${authors.slice(0, 6).join(", ")}, et al.`
             : authors.join(", ");
 
-          const bodyText = doc.abstract || Object.values(doc.sections || {}).join("\n\n") || "(No abstract text stored)";
+          const bodyText = doc.abstract || Object.values(doc.sections || {}).join("\n\n") || "(No abstract available)";
           const terms = highlightTerms && highlightTerms.length ? highlightTerms : activeHighlightTerms;
           absEl.innerHTML = highlightAbstractHtml(bodyText, terms);
         } catch (err) {
@@ -1516,19 +1673,49 @@
 
       function verdictDisplayMeta(status, abstained) {
         if (abstained || status === "INSUFFICIENT_EVIDENCE") {
-          return { icon: "\u2298", title: "Conformal Abstention \u2014 Insufficient Corpus Evidence", badgeClass: "bad", label: "ABSTAINED" };
+          return { icon: "\u2298", title: "Insufficient evidence — abstained", badgeClass: "bad", label: "ABSTAINED" };
         }
         if (status === "CONFLICTING_EVIDENCE") {
-          return { icon: "\u26A0", title: "Conflicting Clinical/Experimental Evidence Detected", badgeClass: "warn", label: "CONFLICTING" };
+          return { icon: "\u26A0", title: "Conflicting evidence detected", badgeClass: "warn", label: "CONFLICTING" };
         }
         if (status === "PARTIALLY_SUPPORTED") {
-          return { icon: "\u26A0", title: "Partially Supported \u2014 Inspect Claim Audits", badgeClass: "warn", label: "PARTIAL" };
+          return { icon: "\u26A0", title: "Partially supported", badgeClass: "warn", label: "PARTIAL" };
         }
-        return { icon: "\u2713", title: "Grounded in Verbatim PubMed Evidence", badgeClass: "ok", label: "GROUNDED" };
+        return { icon: "\u2713", title: "Grounded in retrieved evidence", badgeClass: "ok", label: "GROUNDED" };
       }
 
-      function renderResult(data) {
-        currentQueryResult = data;
+      function renderTrials(trials) {
+        const section = document.getElementById("trials-section");
+        const list = document.getElementById("trials-list");
+        if (!trials || trials.length === 0) {
+          section.hidden = true;
+          list.innerHTML = "";
+          return;
+        }
+        section.hidden = false;
+        list.innerHTML = trials.map((t) => {
+          const phases = (t.phases && t.phases.length) ? t.phases.join(", ") : "N/A";
+          const enroll = t.enrollment != null ? `${t.enrollment} enrolled` : "";
+          const metaBits = [phases, t.status, enroll, t.lead_sponsor].filter(Boolean);
+          return `
+            <article class="trial-card">
+              <div class="trial-top">
+                <a class="nct-badge" href="${escapeHtml(t.url || `https://clinicaltrials.gov/study/${t.nct_id}`)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.nct_id)} &#8599;</a>
+                <span class="status-chip">${escapeHtml(phases)}</span>
+                <span class="status-chip">${escapeHtml(t.status || "UNKNOWN")}</span>
+              </div>
+              <div class="trial-title">${escapeHtml(t.title || t.nct_id)}</div>
+              <div class="trial-meta">${escapeHtml(metaBits.join(" \u00B7 "))}</div>
+            </article>
+          `;
+        }).join("");
+      }
+
+      function renderLiveResult(liveData) {
+        currentLiveResponse = liveData;
+        paperMetadataMap = liveData.paper_metadata || {};
+        const data = liveData.grounded_answer;
+
         const banner = document.getElementById("verdict-banner");
         const iconEl = document.getElementById("verdict-icon");
         const titleEl = document.getElementById("verdict-title");
@@ -1544,11 +1731,18 @@
         iconEl.textContent = vmeta.icon;
         titleEl.textContent = vmeta.title;
         subEl.textContent = data.abstained
-          ? (data.verification.abstention_reason || "Out-of-corpus entity or low coverage; SciRAG refused to fabricate an answer.")
-          : `NLI Engine: ${data.verification.nli_backend} \u00B7 Citation Precision: ${(data.verification.citation_precision * 100).toFixed(0)}% \u00B7 Top Confidence: ${data.verification.top_passage_confidence.toFixed(3)}`;
+          ? (data.verification.abstention_reason || "Out-of-corpus entity or insufficient evidence.")
+          : `${data.verification.nli_backend} \u00B7 Precision ${(data.verification.citation_precision * 100).toFixed(0)}% \u00B7 ${liveData.llm_used}`;
         badgeEl.textContent = vmeta.label;
         badgeEl.className = `status-chip ${vmeta.badgeClass}`;
-        metricsEl.textContent = `${data.mode} \u00B7 ${data.latency_ms.toFixed(1)} ms`;
+
+        const sourceTag = liveData.source_mode === "live"
+          ? `Live (${liveData.live_docs_ingested} docs)`
+          : "Corpus (512)";
+        metricsEl.textContent = `${sourceTag} \u00B7 ${data.mode} \u00B7 ${data.latency_ms.toFixed(1)} ms`;
+
+        copyBibtexBtn.disabled = !(liveData.bibtex && liveData.bibtex.trim());
+        copyMdBtn.disabled = false;
 
         const terms = extractHighlightTerms(data.query + " " + data.answer);
         activeHighlightTerms = terms;
@@ -1557,16 +1751,15 @@
         if (data.abstained || claims.length === 0) {
           briefEl.innerHTML = `
             <div class="brief-item">
-              <div style="font-family:var(--font-serif);font-size:1.05rem;font-weight:600;color:var(--bad);">
+              <div style="font-family:var(--font-serif);font-size:1.03rem;font-weight:600;color:var(--bad);">
                 &#8856; ${escapeHtml(data.answer)}
               </div>
               <div class="brief-reason">
-                Conformal gate halted generation before hallucination could occur. You can still inspect the nearest candidate passage in the Offprint Reader or test a claim below.
+                ${escapeHtml(data.verification.abstention_reason || "No verified claims could be grounded in retrieved passages.")}
               </div>
             </div>
           `;
         } else {
-          // Map unique PMIDs to [1], [2], ... footnote numbers
           const pmidFootnotes = [];
           for (const cv of claims) {
             const firstCid = (cv.citation_ids || [])[0] || "";
@@ -1582,8 +1775,10 @@
             const pct = Math.round((cv.entailment_score || cv.nli_entailment || 0) * 100);
             const chipClass = cv.supported ? "ok" : (cv.nli_label === "contradiction" ? "bad" : "warn");
             const chipIcon = cv.supported ? "\u2713" : "\u26A0";
+            const meta = paperMetadataMap[pmid] || {};
+            const citedNote = meta.cited_by_count != null ? ` \u00B7 Cited by ${meta.cited_by_count}` : "";
             const chipLabel = cv.supported
-              ? `${chipIcon} Supported (${pct}%) \u00B7 PMID ${pmid || "N/A"}`
+              ? `${chipIcon} Supported (${pct}%) \u00B7 PMID ${pmid || "N/A"}${citedNote}`
               : `${chipIcon} Unverified (${pct}%) \u00B7 PMID ${pmid || "N/A"}`;
 
             return `
@@ -1593,7 +1788,7 @@
                 </button>
                 <div class="brief-meta-row">
                   <span class="status-chip ${chipClass}">${escapeHtml(chipLabel)}</span>
-                  ${pmid ? `<button type="button" class="btn-secondary" style="min-block-size:1.9rem;padding:0.2rem 0.6rem;font-size:0.76rem;" data-open-pmid="${escapeHtml(pmid)}">Inspect Offprint [${fnNum}]</button>` : ""}
+                  ${pmid ? `<button type="button" class="btn-secondary" data-open-pmid="${escapeHtml(pmid)}">Open paper [${fnNum}]</button>` : ""}
                 </div>
                 <div class="brief-reason">${escapeHtml(cv.reason)}</div>
               </div>
@@ -1618,20 +1813,20 @@
           });
         }
 
-        // Contradictions
         if (data.contradictions && data.contradictions.length > 0) {
           contraBox.innerHTML = data.contradictions.map((c) => `
             <article class="contradiction-card">
-              <h3>&#9888; Inter-Study Divergence (Contradiction Score ${(c.contradiction_score * 100).toFixed(0)}%)</h3>
-              <p style="margin:0.25rem 0;"><strong>PMID:${escapeHtml(c.pmid_a)}:</strong> ${escapeHtml(c.claim_a)}</p>
-              <p style="margin:0.25rem 0;"><strong>PMID:${escapeHtml(c.pmid_b)}:</strong> ${escapeHtml(c.claim_b)}</p>
+              <h3>&#9888; Inter-study divergence (${(c.contradiction_score * 100).toFixed(0)}%)</h3>
+              <p style="margin:0.2rem 0;"><strong>PMID:${escapeHtml(c.pmid_a)}:</strong> ${escapeHtml(c.claim_a)}</p>
+              <p style="margin:0.2rem 0;"><strong>PMID:${escapeHtml(c.pmid_b)}:</strong> ${escapeHtml(c.claim_b)}</p>
             </article>
           `).join("");
         } else {
           contraBox.innerHTML = "";
         }
 
-        // Rank-Shift Table
+        renderTrials(liveData.clinical_trials || []);
+
         const passages = data.retrieved_passages || [];
         if (passages.length === 0) {
           tbody.innerHTML = '<tr><td colspan="6">No passages retrieved.</td></tr>';
@@ -1649,9 +1844,9 @@
             return `
               <tr>
                 <th scope="row">
-                  <button type="button" class="btn-secondary" style="min-block-size:1.85rem;padding:0.15rem 0.5rem;font-family:var(--font-mono);font-size:0.75rem;" data-table-pmid="${escapeHtml(pmid)}">${escapeHtml(p.chunk.chunk_id)}</button>
+                  <button type="button" class="btn-secondary" style="font-family:var(--font-mono);font-size:0.74rem;" data-table-pmid="${escapeHtml(pmid)}">${escapeHtml(p.chunk.chunk_id)}</button>
                   <span class="status-chip" style="margin-inline-start:0.25rem;">${escapeHtml(p.chunk.section)}</span>
-                  <div style="font-weight:400;font-size:0.8rem;color:var(--muted);margin-block-start:0.25rem;">${escapeHtml(p.chunk.title)}</div>
+                  <div style="font-weight:400;font-size:0.78rem;color:var(--muted);margin-block-start:0.2rem;">${escapeHtml(p.chunk.title)}</div>
                 </th>
                 <td>${bmRank}</td>
                 <td>${dRank}</td>
@@ -1670,7 +1865,6 @@
           });
         }
 
-        // Load primary source paper in Offprint Reader
         const primaryPmid = (data.citations && data.citations[0])
           ? stripPmid(data.citations[0])
           : (passages[0] ? passages[0].chunk.pmid : null);
@@ -1678,44 +1872,63 @@
           loadOffprint(primaryPmid, terms);
         }
 
-        liveStatus.textContent = `Audit complete: ${data.status} in ${data.latency_ms.toFixed(1)} ms.`;
+        liveStatus.textContent = `Query complete: ${data.status} in ${data.latency_ms.toFixed(1)} ms.`;
       }
 
-      async function runAudit(overridePreset) {
-        const query = (overridePreset ?? queryInput.value).trim();
+      async function runAudit(overrideQuery) {
+        const query = (overrideQuery ?? queryInput.value).trim();
         if (query.length < 2) return;
         const modeEl = form.querySelector('input[name="mode"]:checked');
         const mode = modeEl ? modeEl.value : "hybrid_rerank";
         const enableGate = document.getElementById("gate-toggle").checked;
+        const source = sourceSelect.value || "live";
+        const llmProvider = llmProviderSelect.value || "extractive";
+        const llmModel = llmModelInput.value.trim() || null;
+        const apiKey = llmKeyInput.value.trim();
+
+        const headers = { "Content-Type": "application/json" };
+        if (apiKey && (llmProvider === "gemini" || llmProvider === "openai")) {
+          headers["X-LLM-Api-Key"] = apiKey;
+        }
 
         submitBtn.disabled = true;
-        submitBtn.textContent = "Cross-Examining\u2026";
+        submitBtn.textContent = source === "live" ? "Fetching\u2026" : "Searching\u2026";
         try {
-          const resp = await fetch("/v1/query", {
+          const resp = await fetch("/v1/live-query", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ query, top_k: 5, mode, enable_gate: enableGate }),
+            headers,
+            body: JSON.stringify({
+              query,
+              top_k: 5,
+              mode,
+              enable_gate: enableGate,
+              source,
+              max_live_docs: 12,
+              include_trials: true,
+              llm_provider: llmProvider,
+              llm_model: llmModel,
+            }),
           });
           if (!resp.ok) {
             const err = await resp.json();
             throw new Error(err.detail || "Request failed");
           }
           const data = await resp.json();
-          renderResult(data);
+          renderLiveResult(data);
         } catch (err) {
-          document.getElementById("verdict-title").textContent = "Audit Error";
+          document.getElementById("verdict-title").textContent = "Query error";
           document.getElementById("verdict-sub").textContent = err.message;
         } finally {
           submitBtn.disabled = false;
-          submitBtn.textContent = "Run Evidence Audit";
+          submitBtn.textContent = "Search";
         }
       }
 
-      async function runClaimCrossExamination() {
+      async function runClaimVerification() {
         const claim = customClaimInput.value.trim();
         if (claim.length < 2) return;
         verifyClaimBtn.disabled = true;
-        verifyClaimBtn.textContent = "Scoring NLI\u2026";
+        verifyClaimBtn.textContent = "Verifying\u2026";
         try {
           const payload = {
             claim,
@@ -1738,7 +1951,7 @@
           claimAuditResult.textContent = "Error: " + err.message;
         } finally {
           verifyClaimBtn.disabled = false;
-          verifyClaimBtn.textContent = "Cross-Examine Claim Against PubMed";
+          verifyClaimBtn.textContent = "Verify claim";
         }
       }
 
@@ -1753,11 +1966,11 @@
         const missingChips = (res.missing_identifiers || []).map((id) => `<span class="token-chip missing">&#10005; ${escapeHtml(id)}</span>`).join("");
 
         claimAuditResult.innerHTML = `
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;margin-block-end:0.55rem;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;margin-block-end:0.45rem;">
             <span class="status-chip ${chipClass}">${icon} ${escapeHtml(res.label)}</span>
-            ${res.evidence_pmid ? `<span class="sheet-meta">Audited vs. PMID ${escapeHtml(res.evidence_pmid)}</span>` : ""}
+            ${res.evidence_pmid ? `<span class="sheet-meta">PMID ${escapeHtml(res.evidence_pmid)}</span>` : ""}
           </div>
-          <div style="font-weight:600;font-size:0.92rem;margin-block-end:0.45rem;">${escapeHtml(res.verdict_banner)}</div>
+          <div style="font-weight:600;font-size:0.9rem;margin-block-end:0.4rem;">${escapeHtml(res.verdict_banner)}</div>
           <div class="nli-meters">
             <span>Entailment</span>
             <progress value="${res.nli_entailment}" max="1"></progress>
@@ -1770,7 +1983,7 @@
             <span>${(res.nli_contradiction * 100).toFixed(1)}%</span>
           </div>
           <div>${matchedChips}${missingChips}</div>
-          ${res.evidence_text ? `<div style="margin-block-start:0.55rem;font-size:0.82rem;color:var(--muted);"><strong>Source Excerpt:</strong> ${escapeHtml(res.evidence_text)}</div>` : ""}
+          ${res.evidence_text ? `<div style="margin-block-start:0.5rem;font-size:0.8rem;color:var(--muted);"><strong>Excerpt:</strong> ${escapeHtml(res.evidence_text)}</div>` : ""}
         `;
 
         if (res.evidence_pmid) {
@@ -1778,29 +1991,57 @@
         }
       }
 
-      document.querySelectorAll(".story-card").forEach((card) => {
-        card.addEventListener("click", () => {
-          document.querySelectorAll(".story-card").forEach((c) => c.setAttribute("aria-pressed", "false"));
-          card.setAttribute("aria-pressed", "true");
-          const q = card.dataset.preset || "";
-          queryInput.value = q;
-          if (card.dataset.storyId === "flaura") {
-            customClaimInput.value = "EGFR T790M is the most frequent acquired resistance mechanism (55%) to first-line osimertinib in the FLAURA trial.";
-            activeOffprintPmid = "36849494";
-            auditTargetNote.textContent = "Target: PMID 36849494";
-          } else if (card.dataset.storyId === "dapt") {
-            customClaimInput.value = "DAPT de-escalation significantly increases bleeding events (15%) compared with standard DAPT after PCI.";
-            activeOffprintPmid = "36883613";
-            auditTargetNote.textContent = "Target: PMID 36883613";
-          } else if (card.dataset.storyId === "pfclk3") {
-            customClaimInput.value = "Compound 4 is a reversible non-covalent inhibitor of PfCLK3 with poor kinase selectivity.";
-            activeOffprintPmid = "39441986";
-            auditTargetNote.textContent = "Target: PMID 39441986";
-          } else {
-            customClaimInput.value = "Compound XZ-9901 inhibits PfCLK3 with an IC50 of 4 nM in clinical trials.";
-            activeOffprintPmid = "";
-            auditTargetNote.textContent = "Target: Corpus Retrieval";
+      async function copyWithFeedback(btn, text) {
+        if (!text) return;
+        const orig = btn.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = "Copied";
+        } catch (_) {
+          btn.textContent = "Copy failed";
+        }
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      }
+
+      copyBibtexBtn.addEventListener("click", () => {
+        if (currentLiveResponse && currentLiveResponse.bibtex) {
+          copyWithFeedback(copyBibtexBtn, currentLiveResponse.bibtex);
+        }
+      });
+
+      copyMdBtn.addEventListener("click", () => {
+        if (!currentLiveResponse) return;
+        const g = currentLiveResponse.grounded_answer;
+        const lines = [
+          `## ${g.query}`,
+          "",
+          `**Status:** ${g.status} (${currentLiveResponse.source_mode}, ${currentLiveResponse.llm_used})`,
+          "",
+        ];
+        const claims = (g.verification && g.verification.claim_verdicts) || [];
+        if (claims.length) {
+          for (const cv of claims) {
+            lines.push(`- ${cv.sentence} *(supported=${cv.supported}, entailment=${(cv.entailment_score * 100).toFixed(0)}%)*`);
           }
+        } else {
+          lines.push(g.answer);
+        }
+        const trials = currentLiveResponse.clinical_trials || [];
+        if (trials.length) {
+          lines.push("", "### ClinicalTrials.gov");
+          for (const t of trials) {
+            lines.push(`- [${t.nct_id}](${t.url}): ${t.title} (${t.status})`);
+          }
+        }
+        copyWithFeedback(copyMdBtn, lines.join("\n"));
+      });
+
+      document.querySelectorAll(".try-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          document.querySelectorAll(".try-chip").forEach((c) => c.setAttribute("aria-pressed", "false"));
+          chip.setAttribute("aria-pressed", "true");
+          const q = chip.dataset.query || "";
+          queryInput.value = q;
           claimAuditResult.hidden = true;
           runAudit(q);
         });
@@ -1815,13 +2056,7 @@
         runAudit();
       });
 
-      verifyClaimBtn.addEventListener("click", runClaimCrossExamination);
-      resetLieBtn.addEventListener("click", () => {
-        customClaimInput.value = "EGFR T790M is the most frequent acquired resistance mechanism (55%) to first-line osimertinib in the FLAURA trial.";
-        activeOffprintPmid = "36849494";
-        auditTargetNote.textContent = "Target: PMID 36849494";
-        runClaimCrossExamination();
-      });
+      verifyClaimBtn.addEventListener("click", runClaimVerification);
 
       async function loadMetadata() {
         try {
@@ -1831,7 +2066,7 @@
           ]);
           if (statsResp.ok) {
             const s = await statsResp.json();
-            document.getElementById("corpus-pill").textContent = `${s.documents} PubMed Articles \u00B7 ${s.chunks} Chunks`;
+            document.getElementById("corpus-pill").textContent = `Corpus: ${s.documents} articles \u00B7 ${s.chunks} chunks`;
             document.getElementById("backend-pill").textContent = `Dense: ${s.dense_backend} \u00B7 NLI: ${s.nli_backend}`;
           }
           if (benchResp.ok) {
@@ -1864,7 +2099,6 @@
 
       loadMetadata();
       loadOffprint("36849494", activeHighlightTerms);
-      runAudit();
     })();
   </script>
 </body>

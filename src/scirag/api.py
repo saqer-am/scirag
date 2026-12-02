@@ -5,17 +5,22 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable, Literal
 
 try:
-    from fastapi import FastAPI, HTTPException
+    from fastapi import FastAPI, Header, HTTPException
     from fastapi.responses import HTMLResponse
 
     HAS_FASTAPI = True
 except ImportError:  # pragma: no cover - lightweight router fallback when fastapi is absent
     HAS_FASTAPI = False
+
+    def Header(default: Any = None, **_: Any) -> Any:  # type: ignore[no-redef]
+        return default
 
     class HTTPException(Exception):  # type: ignore[no-redef]
         def __init__(self, status_code: int, detail: str) -> None:
@@ -52,10 +57,27 @@ except ImportError:  # pragma: no cover - lightweight router fallback when fasta
             return _dec
 
 from scirag.eval_harness import DEFAULT_ABLATION_CONFIGS, evaluate_mode, load_benchmark
-from scirag.ingest import parse_europepmc_xml, parse_jsonl, parse_markdown, parse_pubmed_xml
+from scirag.ingest import chunk_document, parse_europepmc_xml, parse_jsonl, parse_markdown, parse_pubmed_xml
+from scirag.live_apis import (
+    fetch_live_clinical_trials,
+    fetch_live_europepmc_enrichment,
+    fetch_live_pubmed,
+    fetch_live_pubmed_by_pmid,
+    format_bibtex,
+    optional_llm_summarize,
+)
 from scirag.nli_verifier import decompose_atomic_clauses, get_deberta_nli_scorer, heuristic_nli_probs
 from scirag.pipeline import SciRAGPipeline
-from scirag.schemas import BaseModel, DocumentChunk, DocumentRecord, EvalReport, Field, GroundedAnswer
+from scirag.retrieval import HybridRetriever
+from scirag.schemas import (
+    BaseModel,
+    DocumentChunk,
+    DocumentRecord,
+    EvalReport,
+    Field,
+    GroundedAnswer,
+    VerificationVerdict,
+)
 from scirag.tokenizer import extract_bio_identifiers, tokenize_biomedical
 from scirag.verifier import _SENT_WINDOW_RE, _extract_numbers, _normalize_id
 
@@ -65,6 +87,28 @@ class QueryRequest(BaseModel):
     top_k: int = Field(default=5, ge=1, le=20)
     mode: Literal["dense", "bm25", "hybrid", "hybrid_rerank", "full"] = "hybrid_rerank"
     enable_gate: bool = True
+
+
+class LiveQueryRequest(BaseModel):
+    query: str = Field(..., min_length=2)
+    top_k: int = Field(default=5, ge=1, le=20)
+    mode: Literal["dense", "bm25", "hybrid", "hybrid_rerank", "full"] = "hybrid_rerank"
+    enable_gate: bool = True
+    source: Literal["local", "live", "hybrid_live"] = "live"
+    max_live_docs: int = Field(default=12, ge=1, le=30)
+    include_trials: bool = True
+    llm_provider: Literal["extractive", "gemini", "openai", "ollama"] = "extractive"
+    llm_model: str | None = None
+
+
+class LiveQueryResponse(BaseModel):
+    grounded_answer: GroundedAnswer
+    source_mode: Literal["local", "live", "hybrid_live"]
+    live_docs_ingested: int = 0
+    paper_metadata: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    clinical_trials: list[dict[str, Any]] = Field(default_factory=list)
+    bibtex: str = ""
+    llm_used: str = "extractive"
 
 
 class IngestRequest(BaseModel):
@@ -92,6 +136,10 @@ class DocumentDetailResponse(BaseModel):
     abstract: str = ""
     sections: dict[str, str] = Field(default_factory=dict)
     pubmed_url: str
+    cited_by_count: int | None = None
+    pmcid: str | None = None
+    is_open_access: bool | None = None
+    pdf_url: str | None = None
 
 
 class ClaimAuditRequest(BaseModel):
@@ -193,17 +241,25 @@ def _has_negation_conflict(
 def _audit_single_claim(
     pipe: SciRAGPipeline,
     req: ClaimAuditRequest,
+    live_doc_cache: dict[str, DocumentRecord] | None = None,
 ) -> ClaimAuditResponse:
-    if not pipe.chunks:
-        raise HTTPException(status_code=400, detail="Corpus index is empty; ingest documents first.")
-
     claim = req.claim.strip()
     candidate_chunks: list[DocumentChunk] = []
 
     if req.pmid is not None and req.pmid.strip():
         target_pmid = _strip_pmid_prefix(req.pmid)
         candidate_chunks = [c for c in pipe.chunks if _strip_pmid_prefix(c.pmid) == target_pmid]
+        if not candidate_chunks and live_doc_cache is not None:
+            cached_doc = live_doc_cache.get(target_pmid)
+            if cached_doc is None:
+                cached_doc = fetch_live_pubmed_by_pmid(target_pmid)
+                if cached_doc is not None:
+                    live_doc_cache[target_pmid] = cached_doc
+            if cached_doc is not None:
+                candidate_chunks = chunk_document(cached_doc, max_chars=pipe.max_chars, overlap_chars=pipe.overlap_chars)
         if not candidate_chunks:
+            if not pipe.chunks and live_doc_cache is None:
+                raise HTTPException(status_code=400, detail="Corpus index is empty; ingest documents first.")
             raise HTTPException(status_code=404, detail=f"Document PMID {target_pmid} not found.")
         c_toks = set(tokenize_biomedical(claim, include_subtokens=True, remove_stopwords=True))
         candidate_chunks.sort(
@@ -212,6 +268,8 @@ def _audit_single_claim(
         )
         candidate_chunks = candidate_chunks[:4]
     else:
+        if not pipe.chunks:
+            raise HTTPException(status_code=400, detail="Corpus index is empty; ingest documents first.")
         search_query = (req.query or claim).strip()
         passages = pipe.retriever.retrieve(search_query, top_k=5, mode="hybrid_rerank")
         candidate_chunks = [p.chunk for p in passages]
@@ -403,6 +461,156 @@ def _workbench_html_path() -> Path:
     return Path(__file__).resolve().parent / "web" / "index.html"
 
 
+def _merge_live_documents(
+    pubmed_docs: list[DocumentRecord],
+    epmc_docs: list[DocumentRecord],
+    epmc_meta: dict[str, dict[str, Any]],
+) -> list[DocumentRecord]:
+    by_id: dict[str, DocumentRecord] = {}
+    order: list[str] = []
+
+    for doc in pubmed_docs:
+        key = _strip_pmid_prefix(doc.pmid)
+        meta = epmc_meta.get(key) or {}
+        if not doc.doi and meta.get("doi"):
+            doc.doi = meta["doi"]
+        if not doc.journal and meta.get("journal"):
+            doc.journal = meta["journal"]
+        if doc.year is None and meta.get("year") is not None:
+            doc.year = meta["year"]
+        if not doc.authors and meta.get("authors"):
+            doc.authors = list(meta["authors"])
+        by_id[key] = doc
+        order.append(key)
+
+    for doc in epmc_docs:
+        key = _strip_pmid_prefix(doc.pmid)
+        if key in by_id:
+            existing = by_id[key]
+            if not existing.abstract.strip() and doc.abstract.strip():
+                existing.abstract = doc.abstract
+                if not existing.sections:
+                    existing.sections = dict(doc.sections)
+            continue
+        by_id[key] = doc
+        order.append(key)
+
+    return [by_id[k] for k in order]
+
+
+def _build_ephemeral_pipeline(
+    docs: list[DocumentRecord],
+    base_pipeline: SciRAGPipeline,
+) -> SciRAGPipeline:
+    ephemeral = SciRAGPipeline(
+        retriever=HybridRetriever(use_neural=base_pipeline.retriever.dense.use_neural),
+        generator=base_pipeline.generator,
+        verifier=base_pipeline.verifier,
+        max_chars=base_pipeline.max_chars,
+        overlap_chars=base_pipeline.overlap_chars,
+    )
+    if docs:
+        ephemeral.add_documents(docs, replace=True)
+    return ephemeral
+
+
+def _run_verified_query(
+    active_pipe: SciRAGPipeline,
+    query: str,
+    *,
+    top_k: int,
+    mode: str,
+    enable_gate: bool,
+    llm_provider: str,
+    llm_model: str | None,
+    api_key: str | None,
+) -> tuple[GroundedAnswer, str]:
+    nli_backend = "deberta-v3-small" if get_deberta_nli_scorer() is not None else "biomedical-nli-fallback"
+    if not active_pipe.chunks:
+        empty_verdict = VerificationVerdict(
+            status="INSUFFICIENT_EVIDENCE",
+            abstained=True,
+            abstention_reason="No matching PubMed or Europe PMC articles were found.",
+            claim_verdicts=[],
+            citation_precision=0.0,
+            hallucination_rate=0.0,
+            top_passage_confidence=0.0,
+            contradictions=[],
+            nli_backend=nli_backend,
+        )
+        return (
+            GroundedAnswer(
+                query=query,
+                answer="INSUFFICIENT_EVIDENCE: No matching PubMed or Europe PMC articles were found.",
+                status="INSUFFICIENT_EVIDENCE",
+                abstained=True,
+                citations=[],
+                retrieved_passages=[],
+                verification=empty_verdict,
+                mode=mode,
+                latency_ms=0.0,
+                contradictions=[],
+            ),
+            "extractive",
+        )
+
+    if llm_provider == "extractive":
+        return active_pipe.query(query, top_k=top_k, mode=mode, enable_gate=enable_gate), "extractive"
+
+    t0 = time.perf_counter()
+    passages = active_pipe.retriever.retrieve(query, top_k=top_k, mode=mode)
+    if enable_gate:
+        should_abstain, _, _ = active_pipe.verifier._check_abstention_gate(query, passages)
+        if should_abstain:
+            return active_pipe.query(query, top_k=top_k, mode=mode, enable_gate=enable_gate), "extractive"
+
+    llm_text = optional_llm_summarize(
+        query,
+        passages,
+        provider=llm_provider,
+        api_key=api_key,
+        model=llm_model,
+    )
+    if not llm_text:
+        return active_pipe.query(query, top_k=top_k, mode=mode, enable_gate=enable_gate), "extractive"
+
+    verdict = active_pipe.verifier.verify(
+        query,
+        llm_text,
+        passages,
+        enable_gate=enable_gate,
+        check_contradictions=True,
+    )
+    if verdict.abstained:
+        final_answer = f"INSUFFICIENT_EVIDENCE: {verdict.abstention_reason or 'Evidence insufficient.'}"
+        citations: list[str] = []
+    else:
+        final_answer = llm_text
+        seen_cids: set[str] = set()
+        citations = []
+        for cv in verdict.claim_verdicts:
+            for cid in cv.citation_ids:
+                if cid not in seen_cids:
+                    seen_cids.add(cid)
+                    citations.append(cid)
+
+    latency_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+    grounded = GroundedAnswer(
+        query=query,
+        answer=final_answer,
+        status=verdict.status,
+        abstained=verdict.abstained,
+        citations=citations,
+        retrieved_passages=passages,
+        verification=verdict,
+        mode=mode,
+        latency_ms=latency_ms,
+        contradictions=verdict.contradictions,
+    )
+    llm_label = f"{llm_provider}:{llm_model}" if llm_model else llm_provider
+    return grounded, llm_label
+
+
 def create_app(pipeline: SciRAGPipeline | None = None) -> FastAPI:
     """Create a FastAPI application backed by a SciRAGPipeline instance."""
     app = FastAPI(
@@ -415,6 +623,8 @@ def create_app(pipeline: SciRAGPipeline | None = None) -> FastAPI:
         corpus = _default_corpus_path()
         pipeline = SciRAGPipeline.from_corpus([corpus]) if corpus is not None else SciRAGPipeline()
     app.state.pipeline = pipeline
+    app.state.live_doc_cache: dict[str, DocumentRecord] = {}
+    app.state.live_meta_cache: dict[str, dict[str, Any]] = {}
 
     @app.get("/", response_class=HTMLResponse)
     def workbench_ui() -> HTMLResponse:
@@ -501,30 +711,162 @@ def create_app(pipeline: SciRAGPipeline | None = None) -> FastAPI:
             enable_gate=req.enable_gate,
         )
 
+    @app.post("/v1/live-query", response_model=LiveQueryResponse)
+    def live_query_endpoint(
+        req: LiveQueryRequest,
+        x_llm_api_key: str | None = Header(default=None, alias="X-LLM-Api-Key"),
+    ) -> LiveQueryResponse:
+        pipe: SciRAGPipeline = app.state.pipeline
+        api_key = x_llm_api_key.strip() if isinstance(x_llm_api_key, str) and x_llm_api_key.strip() else None
+
+        live_docs: list[DocumentRecord] = []
+        epmc_meta: dict[str, dict[str, Any]] = {}
+        trials: list[dict[str, Any]] = []
+
+        if req.source == "local":
+            if not pipe.chunks:
+                raise HTTPException(status_code=400, detail="Corpus index is empty; ingest documents first.")
+            active_pipe = pipe
+            if req.include_trials:
+                trials = fetch_live_clinical_trials(req.query, max_studies=5)
+        else:
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                fut_pm = pool.submit(fetch_live_pubmed, req.query, req.max_live_docs)
+                fut_epmc = pool.submit(fetch_live_europepmc_enrichment, req.query, req.max_live_docs)
+                fut_trials = (
+                    pool.submit(fetch_live_clinical_trials, req.query, None, 5)
+                    if req.include_trials
+                    else None
+                )
+                pm_docs = fut_pm.result()
+                epmc_docs, epmc_meta = fut_epmc.result()
+                if fut_trials is not None:
+                    trials = fut_trials.result()
+
+            live_docs = _merge_live_documents(pm_docs, epmc_docs, epmc_meta)
+            for doc in live_docs:
+                app.state.live_doc_cache[_strip_pmid_prefix(doc.pmid)] = doc
+            for pmid_key, meta_val in epmc_meta.items():
+                app.state.live_meta_cache[_strip_pmid_prefix(pmid_key)] = meta_val
+
+            if req.source == "hybrid_live":
+                combined: list[DocumentRecord] = []
+                seen_pmids: set[str] = set()
+                for doc in list(pipe.documents) + live_docs:
+                    k = _strip_pmid_prefix(doc.pmid)
+                    if k not in seen_pmids:
+                        seen_pmids.add(k)
+                        combined.append(doc)
+                active_pipe = _build_ephemeral_pipeline(combined, pipe)
+            else:
+                active_pipe = _build_ephemeral_pipeline(live_docs, pipe)
+
+        grounded, llm_used = _run_verified_query(
+            active_pipe,
+            req.query,
+            top_k=req.top_k,
+            mode=req.mode,
+            enable_gate=req.enable_gate,
+            llm_provider=req.llm_provider,
+            llm_model=req.llm_model,
+            api_key=api_key,
+        )
+
+        # Enrich clinical trials with any NCT IDs discovered in top retrieved passages
+        if req.include_trials and grounded.retrieved_passages and len(trials) < 5:
+            extra_ncts: list[str] = []
+            seen_trial_ids = {t.get("nct_id") for t in trials}
+            for p in grounded.retrieved_passages[:5]:
+                for m in re.findall(r"\bNCT\d{8}\b", f"{p.chunk.title} {p.chunk.text}", re.IGNORECASE):
+                    up = m.upper()
+                    if up not in seen_trial_ids and up not in extra_ncts:
+                        extra_ncts.append(up)
+            if extra_ncts:
+                extra_trials = fetch_live_clinical_trials("", extra_nct_ids=extra_ncts, max_studies=5 - len(trials))
+                for t in extra_trials:
+                    if t.get("nct_id") not in seen_trial_ids:
+                        seen_trial_ids.add(t.get("nct_id"))
+                        trials.append(t)
+
+        doc_map = {_strip_pmid_prefix(d.pmid): d for d in active_pipe.documents}
+        cited_pmids: list[str] = []
+        for cid in grounded.citations:
+            p = _strip_pmid_prefix(cid)
+            if p and p not in cited_pmids:
+                cited_pmids.append(p)
+        if not cited_pmids:
+            for pas in grounded.retrieved_passages:
+                p = _strip_pmid_prefix(pas.chunk.pmid)
+                if p and p not in cited_pmids:
+                    cited_pmids.append(p)
+
+        cited_docs = [doc_map[p] for p in cited_pmids if p in doc_map]
+        bibtex = format_bibtex(cited_docs)
+
+        relevant_meta: dict[str, dict[str, Any]] = {}
+        for pas in grounded.retrieved_passages:
+            p = _strip_pmid_prefix(pas.chunk.pmid)
+            meta = epmc_meta.get(p) or app.state.live_meta_cache.get(p)
+            if meta:
+                relevant_meta[p] = meta
+
+        return LiveQueryResponse(
+            grounded_answer=grounded,
+            source_mode=req.source,
+            live_docs_ingested=len(live_docs),
+            paper_metadata=relevant_meta,
+            clinical_trials=trials,
+            bibtex=bibtex,
+            llm_used=llm_used,
+        )
+
+    @app.get("/v1/trials")
+    def trials_endpoint(q: str = "", max_studies: int = 5) -> list[dict[str, Any]]:
+        if not q.strip():
+            return []
+        return fetch_live_clinical_trials(q.strip(), max_studies=max(1, min(20, max_studies)))
+
     @app.get("/v1/documents/{pmid}", response_model=DocumentDetailResponse)
     def get_document_endpoint(pmid: str) -> DocumentDetailResponse:
         pipe: SciRAGPipeline = app.state.pipeline
         target_pmid = _strip_pmid_prefix(pmid)
+
+        found_doc: DocumentRecord | None = None
         for doc in pipe.documents:
             if _strip_pmid_prefix(doc.pmid) == target_pmid:
-                return DocumentDetailResponse(
-                    pmid=doc.pmid,
-                    doi=doc.doi,
-                    title=doc.title,
-                    authors=doc.authors,
-                    year=doc.year,
-                    journal=doc.journal,
-                    domain=doc.domain,
-                    abstract=doc.abstract,
-                    sections=doc.sections,
-                    pubmed_url=f"https://pubmed.ncbi.nlm.nih.gov/{doc.pmid}/",
-                )
+                found_doc = doc
+                break
+        if found_doc is None:
+            found_doc = app.state.live_doc_cache.get(target_pmid)
+        if found_doc is None and target_pmid.isdigit() and int(target_pmid) > 0:
+            found_doc = fetch_live_pubmed_by_pmid(target_pmid)
+            if found_doc is not None:
+                app.state.live_doc_cache[target_pmid] = found_doc
+
+        if found_doc is not None:
+            meta = app.state.live_meta_cache.get(target_pmid, {})
+            return DocumentDetailResponse(
+                pmid=found_doc.pmid,
+                doi=found_doc.doi or meta.get("doi"),
+                title=found_doc.title,
+                authors=found_doc.authors or list(meta.get("authors") or []),
+                year=found_doc.year if found_doc.year is not None else meta.get("year"),
+                journal=found_doc.journal or meta.get("journal"),
+                domain=found_doc.domain,
+                abstract=found_doc.abstract,
+                sections=found_doc.sections,
+                pubmed_url=f"https://pubmed.ncbi.nlm.nih.gov/{found_doc.pmid}/",
+                cited_by_count=meta.get("cited_by_count"),
+                pmcid=meta.get("pmcid"),
+                is_open_access=meta.get("is_open_access"),
+                pdf_url=meta.get("pdf_url"),
+            )
         raise HTTPException(status_code=404, detail=f"Document PMID {target_pmid} not found.")
 
     @app.post("/v1/verify-claim", response_model=ClaimAuditResponse)
     def verify_claim_endpoint(req: ClaimAuditRequest) -> ClaimAuditResponse:
         pipe: SciRAGPipeline = app.state.pipeline
-        return _audit_single_claim(pipe, req)
+        return _audit_single_claim(pipe, req, live_doc_cache=app.state.live_doc_cache)
 
     @app.get("/v1/evaluate", response_model=list[EvalReport])
     def evaluate_endpoint() -> list[EvalReport]:
