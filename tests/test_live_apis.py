@@ -15,15 +15,18 @@ import pytest
 from scirag.api import (
     HAS_FASTAPI,
     ClaimAuditRequest,
+    HarvestRequest,
     HTTPException,
     LiveQueryRequest,
     create_app,
 )
+from scirag.ingest import ingest_file
 from scirag.live_apis import (
     clear_live_caches,
     fetch_live_clinical_trials,
     fetch_live_europepmc_enrichment,
     fetch_live_pubmed,
+    fetch_live_pubmed_with_total,
     format_bibtex,
     optional_llm_summarize,
 )
@@ -349,6 +352,9 @@ class _FallbackLiveClient:
             elif path == "/v1/verify-claim":
                 req_c = ClaimAuditRequest(**json)
                 res = fn(req_c)
+            elif path == "/v1/harvest":
+                req_h = HarvestRequest(**json)
+                res = fn(req_h)
             else:
                 raise KeyError(path)
         except HTTPException as exc:
@@ -450,9 +456,178 @@ def test_ui_stripped_of_ai_fluff_and_resume_copy() -> None:
     assert "Copy BibTeX" in html
     assert "Copy Markdown" in html
 
+    assert "depth-select" in html
+    assert "Retrieved papers" in html
+    assert "Save to local corpus" in html
+    assert "Download .bib" in html
+
     # Stripped AI/resume copy
     assert "KCL PHARMACOLOGY" not in html
     assert "QMUL AI DRUG DISCOVERY" not in html
     assert "Standard LLM chatbots often conflate" not in html
     assert "Try Lying to SciRAG" not in html
     assert "Crafted by" not in html
+
+
+def _make_pubmed_batch_xml(start_num: int, count: int) -> str:
+    articles = []
+    for i in range(count):
+        pmid = str(50000000 + start_num + i)
+        articles.append(
+            f"<PubmedArticle><MedlineCitation><PMID>{pmid}</PMID>"
+            f"<Article><Journal><JournalIssue><PubDate><Year>2024</Year></PubDate></JournalIssue>"
+            f"<Title>Fungal Genetics</Title></Journal>"
+            f"<ArticleTitle>EFG1 transcriptional control study {start_num + i}.</ArticleTitle>"
+            f"<Abstract><AbstractText Label='RESULTS'>EFG1 regulates hyphal morphogenesis in Candida albicans ({start_num + i}).</AbstractText></Abstract>"
+            f"<AuthorList><Author><LastName>Doe</LastName><ForeName>Jane</ForeName></Author></AuthorList>"
+            f"</Article></MedlineCitation></PubmedArticle>"
+        )
+    return f"<?xml version='1.0' encoding='utf-8'?><PubmedArticleSet>{''.join(articles)}</PubmedArticleSet>"
+
+
+def test_fetch_live_pubmed_webenv_multibatch_pagination() -> None:
+    efetch_urls: list[str] = []
+
+    def _paginated_urlopen(req: Any, timeout: float = 18.0) -> _FakeHTTPResponse:
+        url = req.full_url if hasattr(req, "full_url") else str(req)
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+        if "esearch.fcgi" in url:
+            assert qs.get("usehistory") == ["y"]
+            return _FakeHTTPResponse(
+                json.dumps(
+                    {
+                        "esearchresult": {
+                            "count": "435",
+                            "webenv": "MCID_TEST_WEBENV",
+                            "querykey": "1",
+                            "idlist": [str(50000000 + i) for i in range(435)],
+                        }
+                    }
+                )
+            )
+        if "efetch.fcgi" in url:
+            efetch_urls.append(url)
+            assert qs.get("WebEnv") == ["MCID_TEST_WEBENV"]
+            assert qs.get("query_key") == ["1"]
+            retstart = int(qs["retstart"][0])
+            retmax = int(qs["retmax"][0])
+            return _FakeHTTPResponse(_make_pubmed_batch_xml(retstart, retmax))
+        raise urllib.error.URLError(f"Unexpected URL: {url}")
+
+    with (
+        patch("urllib.request.urlopen", side_effect=_paginated_urlopen),
+        patch("scirag.live_apis.time.sleep") as mock_sleep,
+    ):
+        docs, total = fetch_live_pubmed_with_total("EFG1", max_results=1000)
+
+    assert total == 435
+    assert len(docs) == 435
+    assert len({d.pmid for d in docs}) == 435
+    assert len(efetch_urls) == 3
+    retstarts = [int(urllib.parse.parse_qs(urllib.parse.urlparse(u).query)["retstart"][0]) for u in efetch_urls]
+    retmaxes = [int(urllib.parse.parse_qs(urllib.parse.urlparse(u).query)["retmax"][0]) for u in efetch_urls]
+    assert retstarts == [0, 200, 400]
+    assert retmaxes == [200, 200, 35]
+    assert mock_sleep.call_count == 2
+
+
+def test_live_query_total_count_all_papers_and_harvest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pipeline = SciRAGPipeline.from_corpus([CORPUS_PATH])
+    initial_docs = len(pipeline.documents)
+    cache_file = tmp_path / ".cache" / "harvested_pubmed.jsonl.gz"
+    monkeypatch.setattr("scirag.api._default_harvest_cache_path", lambda: cache_file)
+
+    def _mock_435(req: Any, timeout: float = 18.0) -> _FakeHTTPResponse:
+        url = req.full_url if hasattr(req, "full_url") else str(req)
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+        if "esearch.fcgi" in url:
+            return _FakeHTTPResponse(
+                json.dumps(
+                    {
+                        "esearchresult": {
+                            "count": "435",
+                            "webenv": "MCID_EFG1",
+                            "querykey": "2",
+                            "idlist": [str(50000000 + i) for i in range(25)],
+                        }
+                    }
+                )
+            )
+        if "efetch.fcgi" in url:
+            retstart = int(qs.get("retstart", ["0"])[0])
+            retmax = int(qs.get("retmax", ["25"])[0])
+            return _FakeHTTPResponse(_make_pubmed_batch_xml(retstart, min(retmax, 435 - retstart)))
+        if "ebi.ac.uk/europepmc/webservices/rest/search" in url:
+            return _FakeHTTPResponse(
+                json.dumps(
+                    {
+                        "resultList": {
+                            "result": [
+                                {
+                                    "pmid": "50000000",
+                                    "pmcid": "PMC9000000",
+                                    "title": "EFG1 transcriptional control study 0.",
+                                    "abstractText": "EFG1 regulates hyphal morphogenesis in Candida albicans (0).",
+                                    "pubYear": "2024",
+                                    "journalTitle": "Fungal Genetics",
+                                    "citedByCount": 77,
+                                    "isOpenAccess": "Y",
+                                    "authorString": "Doe J",
+                                }
+                            ]
+                        }
+                    }
+                )
+            )
+        if "clinicaltrials.gov/api/v2/studies" in url:
+            return _FakeHTTPResponse(json.dumps({"studies": []}))
+        raise urllib.error.URLError(f"Unexpected URL: {url}")
+
+    app = create_app(pipeline)
+    if HAS_FASTAPI:
+        from fastapi.testclient import TestClient
+
+        client: Any = TestClient(app)
+    else:
+        client = _FallbackLiveClient(app)
+
+    with (
+        patch("urllib.request.urlopen", side_effect=_mock_435),
+        patch("scirag.live_apis.time.sleep"),
+    ):
+        lq = client.post(
+            "/v1/live-query",
+            json={"query": "EFG1", "source": "live", "max_live_docs": 25},
+        )
+        assert lq.status_code == 200
+        body = lq.json()
+        assert body["pubmed_total_count"] == 435
+        assert body["live_docs_ingested"] == 25
+        assert len(body["all_papers"]) == 25
+        first_paper = body["all_papers"][0]
+        assert first_paper["pmid"] == "50000000"
+        assert first_paper["cited_by_count"] == 77
+        assert first_paper["pmcid"] == "PMC9000000"
+        assert first_paper["has_abstract"] is True
+        assert "50000000" in body["paper_metadata"]
+
+        hv = client.post(
+            "/v1/harvest",
+            json={"query": "EFG1", "max_docs": 435, "persist_cache": True},
+        )
+        assert hv.status_code == 200
+        h_body = hv.json()
+        assert h_body["pubmed_total_count"] == 435
+        assert h_body["fetched_docs"] == 435
+        assert h_body["newly_added_docs"] == 435
+        assert h_body["total_local_documents"] == initial_docs + 435
+        assert cache_file.exists()
+        assert len(ingest_file(cache_file)) == 435
+
+        # Re-harvesting the same query adds 0 duplicates
+        hv2 = client.post(
+            "/v1/harvest",
+            json={"query": "EFG1", "max_docs": 435, "persist_cache": False},
+        )
+        assert hv2.status_code == 200
+        assert hv2.json()["newly_added_docs"] == 0

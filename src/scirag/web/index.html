@@ -406,6 +406,23 @@
       gap: 0.6rem;
     }
 
+    .depth-select {
+      min-block-size: 2.85rem;
+      padding: 0.4rem 0.7rem;
+      border-radius: 0.3rem;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .depth-select:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
     input[type="search"] {
       flex: 1 1 20rem;
       min-block-size: 2.85rem;
@@ -813,6 +830,93 @@
       color: var(--muted);
     }
 
+    /* Browsable Retrieved Papers */
+    .papers-section {
+      margin-block-end: 1.15rem;
+      padding-block-start: 0.9rem;
+      border-block-start: 1px solid var(--border);
+    }
+
+    .papers-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-block-end: 0.55rem;
+    }
+
+    .papers-header h3 {
+      font-size: 1.06rem;
+      margin: 0;
+    }
+
+    .papers-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-block-end: 0.6rem;
+    }
+
+    .papers-toolbar input[type="search"] {
+      flex: 1 1 13rem;
+      min-block-size: 2.15rem;
+      padding: 0.3rem 0.65rem;
+      font-size: 0.84rem;
+    }
+
+    .papers-table-wrapper {
+      max-block-size: 24rem;
+    }
+
+    table.papers-table tbody tr {
+      cursor: pointer;
+    }
+
+    table.papers-table tbody tr:hover td,
+    table.papers-table tbody tr:hover th {
+      background: var(--surface-alt);
+    }
+
+    table.papers-table tbody tr.is-selected-row td,
+    table.papers-table tbody tr.is-selected-row th {
+      background: var(--surface-alt);
+    }
+
+    table.papers-table tbody tr.is-selected-row th {
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+
+    .paper-row-btn {
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      text-align: start;
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      font-weight: 600;
+      line-height: 1.35;
+      cursor: pointer;
+    }
+
+    .paper-row-btn:hover {
+      color: var(--accent);
+    }
+
+    .paper-row-authors {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-block-start: 0.15rem;
+    }
+
+    .brief-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
     /* Compact Claim Checker */
     .cross-examiner {
       border: 1px solid var(--border-strong);
@@ -1206,7 +1310,7 @@
           <label for="source-select" class="visually-hidden">Evidence source</label>
           <select id="source-select" class="control-select" aria-label="Evidence source">
             <option value="live" selected>Live PubMed + Trials</option>
-            <option value="local">Benchmark Corpus (512)</option>
+            <option value="local" id="local-source-option">Local Corpus (512)</option>
           </select>
 
           <details class="model-popover" id="model-popover">
@@ -1267,6 +1371,13 @@
                   placeholder="Search any drug, target, trial, or condition..."
                   value=""
                 >
+                <label class="visually-hidden" for="depth-select">PubMed fetch depth</label>
+                <select id="depth-select" class="depth-select" aria-label="PubMed fetch depth">
+                  <option value="25" selected>25 papers (Fast)</option>
+                  <option value="100">100 papers</option>
+                  <option value="250">250 papers</option>
+                  <option value="1000">All matching (up to 1,000)</option>
+                </select>
                 <button type="submit" class="btn-primary" id="submit-btn">Search</button>
               </div>
 
@@ -1321,6 +1432,8 @@
               <span class="sheet-meta" id="brief-metrics">Ready</span>
             </div>
             <div class="sheet-actions">
+              <button type="button" class="btn-secondary" id="fetch-all-btn" hidden>Fetch all</button>
+              <button type="button" class="btn-secondary" id="harvest-btn" hidden>Save to local corpus</button>
               <button type="button" class="btn-secondary" id="copy-bibtex-btn" disabled>Copy BibTeX</button>
               <button type="button" class="btn-secondary" id="copy-md-btn" disabled>Copy Markdown</button>
             </div>
@@ -1350,6 +1463,49 @@
             <div id="trials-list" class="trials-list"></div>
           </div>
 
+          <section class="papers-section" id="papers-section" aria-labelledby="papers-heading" hidden>
+            <div class="papers-header">
+              <div>
+                <h3 id="papers-heading">Retrieved papers</h3>
+                <span class="sheet-meta" id="papers-count-note"></span>
+              </div>
+              <button type="button" class="btn-secondary" id="download-bib-btn" disabled>Download .bib</button>
+            </div>
+            <div class="papers-toolbar">
+              <label class="visually-hidden" for="papers-filter-input">Filter retrieved papers</label>
+              <input
+                type="search"
+                id="papers-filter-input"
+                placeholder="Filter by title, author, journal, or year..."
+                aria-label="Filter retrieved papers"
+                spellcheck="false"
+              >
+              <label class="visually-hidden" for="papers-sort-select">Sort retrieved papers</label>
+              <select id="papers-sort-select" class="control-select" aria-label="Sort retrieved papers">
+                <option value="relevance" selected>Relevance</option>
+                <option value="citations">Most cited</option>
+                <option value="newest">Newest</option>
+              </select>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="papers-heading" class="table-wrapper papers-table-wrapper">
+              <table class="papers-table">
+                <thead>
+                  <tr>
+                    <th scope="col">PMID</th>
+                    <th scope="col">Title</th>
+                    <th scope="col">Journal</th>
+                    <th scope="col">Year</th>
+                    <th scope="col">Citations</th>
+                    <th scope="col">PDF</th>
+                  </tr>
+                </thead>
+                <tbody id="papers-tbody">
+                  <tr><td colspan="6">Run a query to browse retrieved papers.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
           <div class="cross-examiner" aria-labelledby="claim-check-heading">
             <h3 id="claim-check-heading">Check a claim</h3>
             <label class="visually-hidden" for="custom-claim-input">Claim to verify</label>
@@ -1378,6 +1534,7 @@
             <div class="offprint-topbar">
               <span class="offprint-venue" id="offprint-venue">LOADING&hellip;</span>
               <div class="offprint-links">
+                <span class="status-chip" id="offprint-cited-badge" hidden></span>
                 <a class="pubmed-ext-link" id="offprint-pdf-link" href="#" target="_blank" rel="noopener noreferrer" hidden>PDF &#8599;</a>
                 <a class="pubmed-ext-link" id="offprint-link" href="https://pubmed.ncbi.nlm.nih.gov/36849494/" target="_blank" rel="noopener noreferrer">PubMed &#8599;</a>
               </div>
@@ -1504,8 +1661,10 @@
 
       const form = document.getElementById("query-form");
       const queryInput = document.getElementById("query-input");
+      const depthSelect = document.getElementById("depth-select");
       const submitBtn = document.getElementById("submit-btn");
       const sourceSelect = document.getElementById("source-select");
+      const localSourceOption = document.getElementById("local-source-option");
       const llmProviderSelect = document.getElementById("llm-provider-select");
       const llmKeyWrap = document.getElementById("llm-key-wrap");
       const llmKeyInput = document.getElementById("llm-key-input");
@@ -1517,13 +1676,29 @@
       const verifyClaimBtn = document.getElementById("verify-claim-btn");
       const auditTargetNote = document.getElementById("audit-target-note");
       const claimAuditResult = document.getElementById("claim-audit-result");
+      const fetchAllBtn = document.getElementById("fetch-all-btn");
+      const harvestBtn = document.getElementById("harvest-btn");
       const copyBibtexBtn = document.getElementById("copy-bibtex-btn");
       const copyMdBtn = document.getElementById("copy-md-btn");
+      const papersSection = document.getElementById("papers-section");
+      const papersCountNote = document.getElementById("papers-count-note");
+      const papersFilterInput = document.getElementById("papers-filter-input");
+      const papersSortSelect = document.getElementById("papers-sort-select");
+      const papersTbody = document.getElementById("papers-tbody");
+      const downloadBibBtn = document.getElementById("download-bib-btn");
 
       let activeOffprintPmid = "36849494";
       let activeHighlightTerms = ["FLAURA", "NCT02296125", "MET", "C797S", "T790M", "osimertinib", "16%", "6%"];
       let currentLiveResponse = null;
       let paperMetadataMap = {};
+      let allPapersList = [];
+      let lastSearchedQuery = "";
+
+      function syncSourceControls() {
+        depthSelect.disabled = sourceSelect.value === "local";
+      }
+      sourceSelect.addEventListener("change", syncSourceControls);
+      syncSourceControls();
 
       const PROVIDER_LABELS = {
         extractive: "Extractive · No key",
@@ -1617,20 +1792,30 @@
         return out || escapeHtml(rawText);
       }
 
+      function highlightPaperRow(cleanPmid) {
+        if (!papersTbody) return;
+        papersTbody.querySelectorAll("tr[data-paper-pmid]").forEach((row) => {
+          row.classList.toggle("is-selected-row", row.dataset.paperPmid === cleanPmid);
+        });
+      }
+
       async function loadOffprint(pmid, highlightTerms) {
         const cleanPmid = stripPmid(pmid);
         if (!cleanPmid) return;
         activeOffprintPmid = cleanPmid;
         auditTargetNote.textContent = `Target: PMID ${cleanPmid}`;
+        highlightPaperRow(cleanPmid);
         const venueEl = document.getElementById("offprint-venue");
         const linkEl = document.getElementById("offprint-link");
         const pdfEl = document.getElementById("offprint-pdf-link");
+        const citedBadgeEl = document.getElementById("offprint-cited-badge");
         const titleEl = document.getElementById("offprint-title");
         const authorsEl = document.getElementById("offprint-authors");
         const absEl = document.getElementById("offprint-abstract");
 
         venueEl.textContent = `LOADING PMID ${cleanPmid}\u2026`;
         pdfEl.hidden = true;
+        citedBadgeEl.hidden = true;
         try {
           const resp = await fetch(`/v1/documents/${encodeURIComponent(cleanPmid)}`);
           if (!resp.ok) {
@@ -1644,10 +1829,11 @@
           const pdfUrl = doc.pdf_url || meta.pdf_url;
 
           const venueBits = [journal, year, `PMID ${doc.pmid}`].filter(Boolean);
-          if (citedBy !== null && citedBy !== undefined) {
-            venueBits.push(`Cited by ${citedBy}`);
-          }
           venueEl.textContent = venueBits.join(" \u00B7 ");
+          if (citedBy !== null && citedBy !== undefined) {
+            citedBadgeEl.textContent = `Cited by ${citedBy}`;
+            citedBadgeEl.hidden = false;
+          }
           linkEl.href = doc.pubmed_url || `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(doc.pmid)}/`;
           if (pdfUrl) {
             pdfEl.href = pdfUrl;
@@ -1711,10 +1897,128 @@
         }).join("");
       }
 
+      function renderRetrievedPapers() {
+        if (!allPapersList || allPapersList.length === 0) {
+          papersSection.hidden = true;
+          papersTbody.innerHTML = '<tr><td colspan="6">No papers retrieved.</td></tr>';
+          downloadBibBtn.disabled = true;
+          return;
+        }
+        papersSection.hidden = false;
+        downloadBibBtn.disabled = false;
+
+        const filterText = (papersFilterInput.value || "").trim().toLowerCase();
+        const sortBy = papersSortSelect.value || "relevance";
+
+        let filtered = allPapersList.map((p, idx) => ({ p, idx }));
+        if (filterText) {
+          filtered = filtered.filter(({ p }) => {
+            const hay = `${p.pmid || ""} ${p.title || ""} ${p.authors_short || ""} ${p.journal || ""} ${p.year || ""}`.toLowerCase();
+            return hay.includes(filterText);
+          });
+        }
+
+        if (sortBy === "citations") {
+          filtered.sort((a, b) => (b.p.cited_by_count ?? -1) - (a.p.cited_by_count ?? -1) || a.idx - b.idx);
+        } else if (sortBy === "newest") {
+          filtered.sort((a, b) => (b.p.year ?? -1) - (a.p.year ?? -1) || a.idx - b.idx);
+        }
+
+        papersCountNote.textContent = filterText
+          ? `Showing ${filtered.length} of ${allPapersList.length} papers`
+          : `${allPapersList.length} papers`;
+
+        if (filtered.length === 0) {
+          papersTbody.innerHTML = '<tr><td colspan="6">No papers match the current filter.</td></tr>';
+          return;
+        }
+
+        papersTbody.innerHTML = filtered.map(({ p }) => {
+          const pmid = String(p.pmid || "");
+          const isSelected = pmid === activeOffprintPmid;
+          const citedCell = p.cited_by_count != null ? String(p.cited_by_count) : "\u2014";
+          const pdfCell = p.pdf_url
+            ? `<a class="pubmed-ext-link" href="${escapeHtml(p.pdf_url)}" target="_blank" rel="noopener noreferrer" data-pdf-stop>PDF &#8599;</a>`
+            : "\u2014";
+          return `
+            <tr data-paper-pmid="${escapeHtml(pmid)}" class="${isSelected ? "is-selected-row" : ""}">
+              <th scope="row" style="font-family:var(--font-mono);font-size:0.76rem;white-space:nowrap;">${escapeHtml(pmid)}</th>
+              <td>
+                <button type="button" class="paper-row-btn" data-open-paper="${escapeHtml(pmid)}">${escapeHtml(p.title || pmid)}</button>
+                ${p.authors_short ? `<div class="paper-row-authors">${escapeHtml(p.authors_short)}</div>` : ""}
+              </td>
+              <td>${escapeHtml(p.journal || "\u2014")}</td>
+              <td style="font-family:var(--font-mono);font-size:0.78rem;">${p.year != null ? escapeHtml(String(p.year)) : "\u2014"}</td>
+              <td style="font-family:var(--font-mono);font-size:0.78rem;">${escapeHtml(citedCell)}</td>
+              <td style="white-space:nowrap;">${pdfCell}</td>
+            </tr>
+          `;
+        }).join("");
+
+        papersTbody.querySelectorAll("a[data-pdf-stop]").forEach((lnk) => {
+          lnk.addEventListener("click", (ev) => ev.stopPropagation());
+        });
+
+        papersTbody.querySelectorAll("tr[data-paper-pmid]").forEach((row) => {
+          row.addEventListener("click", () => {
+            const pmid = row.dataset.paperPmid;
+            if (pmid) {
+              loadOffprint(pmid, activeHighlightTerms);
+            }
+          });
+        });
+      }
+
+      papersFilterInput.addEventListener("input", renderRetrievedPapers);
+      papersSortSelect.addEventListener("change", renderRetrievedPapers);
+
+      function buildAllPapersBibtex(papers) {
+        const seen = new Set();
+        const entries = [];
+        for (const p of papers) {
+          const pmid = String(p.pmid || "").trim();
+          if (!pmid || seen.has(pmid)) continue;
+          seen.add(pmid);
+          const authorPart = (p.authors_short || "Unknown").replace(/\s+et al\.?$/i, "");
+          const last = (authorPart.split(/[,\s]+/).filter(Boolean).pop() || "pmid").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+          const yr = p.year ? String(p.year) : "";
+          const key = last ? `${last}${yr}_${pmid}` : `pmid${pmid}`;
+          const lines = [
+            `@article{${key},`,
+            `  author = {${p.authors_short || "Unknown"}},`,
+            `  title = {{${String(p.title || "").replace(/\.$/, "")}}},`,
+          ];
+          if (p.journal) lines.push(`  journal = {${p.journal}},`);
+          if (p.year) lines.push(`  year = {${p.year}},`);
+          lines.push(`  pmid = {${pmid}},`);
+          lines.push(`  url = {https://pubmed.ncbi.nlm.nih.gov/${pmid}/}`);
+          lines.push("}");
+          entries.push(lines.join("\n"));
+        }
+        return entries.join("\n\n");
+      }
+
+      downloadBibBtn.addEventListener("click", () => {
+        if (!allPapersList || allPapersList.length === 0) return;
+        const bib = buildAllPapersBibtex(allPapersList);
+        const blob = new Blob([bib], { type: "application/x-bibtex;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const slug = (lastSearchedQuery || "scirag").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 32) || "papers";
+        a.href = url;
+        a.download = `scirag_${slug}.bib`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
       function renderLiveResult(liveData) {
         currentLiveResponse = liveData;
         paperMetadataMap = liveData.paper_metadata || {};
+        allPapersList = liveData.all_papers || [];
         const data = liveData.grounded_answer;
+        lastSearchedQuery = data.query || lastSearchedQuery;
 
         const banner = document.getElementById("verdict-banner");
         const iconEl = document.getElementById("verdict-icon");
@@ -1736,10 +2040,31 @@
         badgeEl.textContent = vmeta.label;
         badgeEl.className = `status-chip ${vmeta.badgeClass}`;
 
-        const sourceTag = liveData.source_mode === "live"
-          ? `Live (${liveData.live_docs_ingested} docs)`
-          : "Corpus (512)";
-        metricsEl.textContent = `${sourceTag} \u00B7 ${data.mode} \u00B7 ${data.latency_ms.toFixed(1)} ms`;
+        if (liveData.source_mode !== "local") {
+          const totalMatches = Number(liveData.pubmed_total_count || 0);
+          const indexedCount = Number(liveData.live_docs_ingested || 0);
+          if (totalMatches > 0) {
+            metricsEl.textContent = `PubMed matches: ${totalMatches.toLocaleString()} \u00B7 Indexed: ${indexedCount.toLocaleString()} \u00B7 ${data.latency_ms.toFixed(1)} ms`;
+          } else {
+            metricsEl.textContent = `Live (${indexedCount} docs) \u00B7 ${data.mode} \u00B7 ${data.latency_ms.toFixed(1)} ms`;
+          }
+          if (totalMatches > indexedCount) {
+            fetchAllBtn.hidden = false;
+            fetchAllBtn.disabled = false;
+            fetchAllBtn.textContent = totalMatches <= 1000
+              ? `Fetch all ${totalMatches.toLocaleString()} papers`
+              : `Fetch top 1,000 of ${totalMatches.toLocaleString()}`;
+          } else {
+            fetchAllBtn.hidden = true;
+          }
+          harvestBtn.hidden = !(indexedCount > 0 || allPapersList.length > 0);
+          harvestBtn.disabled = false;
+          harvestBtn.textContent = "Save to local corpus";
+        } else {
+          metricsEl.textContent = `Local corpus \u00B7 ${data.mode} \u00B7 ${data.latency_ms.toFixed(1)} ms`;
+          fetchAllBtn.hidden = true;
+          harvestBtn.hidden = true;
+        }
 
         copyBibtexBtn.disabled = !(liveData.bibtex && liveData.bibtex.trim());
         copyMdBtn.disabled = false;
@@ -1748,6 +2073,15 @@
         activeHighlightTerms = terms;
 
         const claims = data.verification.claim_verdicts || [];
+        claimAuditResult.hidden = true;
+        customClaimInput.placeholder = `Paste or edit any claim about ${data.query}...`;
+        if (!data.abstained && claims.length > 0) {
+          const topClean = claims[0].sentence.replace(/\s*\[(?:PMID:)?[^\]]+\]\s*/g, " ").trim();
+          customClaimInput.value = topClean;
+        } else {
+          customClaimInput.value = "";
+        }
+
         if (data.abstained || claims.length === 0) {
           briefEl.innerHTML = `
             <div class="brief-item">
@@ -1776,10 +2110,15 @@
             const chipClass = cv.supported ? "ok" : (cv.nli_label === "contradiction" ? "bad" : "warn");
             const chipIcon = cv.supported ? "\u2713" : "\u26A0";
             const meta = paperMetadataMap[pmid] || {};
-            const citedNote = meta.cited_by_count != null ? ` \u00B7 Cited by ${meta.cited_by_count}` : "";
             const chipLabel = cv.supported
-              ? `${chipIcon} Supported (${pct}%) \u00B7 PMID ${pmid || "N/A"}${citedNote}`
+              ? `${chipIcon} Supported (${pct}%) \u00B7 PMID ${pmid || "N/A"}`
               : `${chipIcon} Unverified (${pct}%) \u00B7 PMID ${pmid || "N/A"}`;
+            const citedBadge = meta.cited_by_count != null
+              ? `<span class="status-chip">Cited by ${escapeHtml(String(meta.cited_by_count))}</span>`
+              : "";
+            const pdfBadge = meta.pdf_url
+              ? `<a class="pubmed-ext-link" href="${escapeHtml(meta.pdf_url)}" target="_blank" rel="noopener noreferrer">PDF &#8599;</a>`
+              : "";
 
             return `
               <div class="brief-item ${idx === 0 ? "is-selected" : ""}" data-claim-idx="${idx}" data-pmid="${escapeHtml(pmid)}">
@@ -1787,7 +2126,11 @@
                   ${escapeHtml(cleanText)}<span class="footnote-badge">[${fnNum}]</span>
                 </button>
                 <div class="brief-meta-row">
-                  <span class="status-chip ${chipClass}">${escapeHtml(chipLabel)}</span>
+                  <div class="brief-badges">
+                    <span class="status-chip ${chipClass}">${escapeHtml(chipLabel)}</span>
+                    ${citedBadge}
+                    ${pdfBadge}
+                  </div>
                   ${pmid ? `<button type="button" class="btn-secondary" data-open-pmid="${escapeHtml(pmid)}">Open paper [${fnNum}]</button>` : ""}
                 </div>
                 <div class="brief-reason">${escapeHtml(cv.reason)}</div>
@@ -1826,6 +2169,8 @@
         }
 
         renderTrials(liveData.clinical_trials || []);
+        papersFilterInput.value = "";
+        renderRetrievedPapers();
 
         const passages = data.retrieved_passages || [];
         if (passages.length === 0) {
@@ -1875,13 +2220,14 @@
         liveStatus.textContent = `Query complete: ${data.status} in ${data.latency_ms.toFixed(1)} ms.`;
       }
 
-      async function runAudit(overrideQuery) {
+      async function runAudit(overrideQuery, overrideMaxDocs) {
         const query = (overrideQuery ?? queryInput.value).trim();
         if (query.length < 2) return;
         const modeEl = form.querySelector('input[name="mode"]:checked');
         const mode = modeEl ? modeEl.value : "hybrid_rerank";
         const enableGate = document.getElementById("gate-toggle").checked;
         const source = sourceSelect.value || "live";
+        const maxLiveDocs = overrideMaxDocs ?? (Number(depthSelect.value) || 25);
         const llmProvider = llmProviderSelect.value || "extractive";
         const llmModel = llmModelInput.value.trim() || null;
         const apiKey = llmKeyInput.value.trim();
@@ -1892,6 +2238,7 @@
         }
 
         submitBtn.disabled = true;
+        fetchAllBtn.disabled = true;
         submitBtn.textContent = source === "live" ? "Fetching\u2026" : "Searching\u2026";
         try {
           const resp = await fetch("/v1/live-query", {
@@ -1903,7 +2250,7 @@
               mode,
               enable_gate: enableGate,
               source,
-              max_live_docs: 12,
+              max_live_docs: maxLiveDocs,
               include_trials: true,
               llm_provider: llmProvider,
               llm_model: llmModel,
@@ -1920,9 +2267,51 @@
           document.getElementById("verdict-sub").textContent = err.message;
         } finally {
           submitBtn.disabled = false;
+          fetchAllBtn.disabled = false;
           submitBtn.textContent = "Search";
         }
       }
+
+      fetchAllBtn.addEventListener("click", () => {
+        if (!currentLiveResponse) return;
+        const total = Number(currentLiveResponse.pubmed_total_count || 0);
+        const target = Math.min(1000, total > 0 ? total : 1000);
+        if (target <= 25) depthSelect.value = "25";
+        else if (target <= 100) depthSelect.value = "100";
+        else if (target <= 250) depthSelect.value = "250";
+        else depthSelect.value = "1000";
+        runAudit(lastSearchedQuery || queryInput.value, target);
+      });
+
+      harvestBtn.addEventListener("click", async () => {
+        const q = (lastSearchedQuery || queryInput.value).trim();
+        if (q.length < 2) return;
+        const total = Number((currentLiveResponse && currentLiveResponse.pubmed_total_count) || 0);
+        const indexed = Number((currentLiveResponse && currentLiveResponse.live_docs_ingested) || 0);
+        const maxDocs = Math.min(1000, Math.max(25, total || indexed || Number(depthSelect.value) || 500));
+        harvestBtn.disabled = true;
+        harvestBtn.textContent = "Saving\u2026";
+        try {
+          const resp = await fetch("/v1/harvest", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ query: q, max_docs: maxDocs, persist_cache: true }),
+          });
+          if (!resp.ok) {
+            const err = await resp.json();
+            throw new Error(err.detail || "Harvest failed");
+          }
+          const res = await resp.json();
+          document.getElementById("corpus-pill").textContent = `PubMed Live (37M+) \u00B7 Local: ${res.total_local_documents} docs`;
+          if (localSourceOption) {
+            localSourceOption.textContent = `Local Corpus (${res.total_local_documents})`;
+          }
+          harvestBtn.textContent = `Saved +${res.newly_added_docs} (${res.total_local_documents} local)`;
+        } catch (err) {
+          harvestBtn.textContent = "Save failed";
+          harvestBtn.disabled = false;
+        }
+      });
 
       async function runClaimVerification() {
         const claim = customClaimInput.value.trim();
@@ -2066,7 +2455,10 @@
           ]);
           if (statsResp.ok) {
             const s = await statsResp.json();
-            document.getElementById("corpus-pill").textContent = `Corpus: ${s.documents} articles \u00B7 ${s.chunks} chunks`;
+            document.getElementById("corpus-pill").textContent = `PubMed Live (37M+) \u00B7 Local: ${s.documents} docs`;
+            if (localSourceOption) {
+              localSourceOption.textContent = `Local Corpus (${s.documents})`;
+            }
             document.getElementById("backend-pill").textContent = `Dense: ${s.dense_backend} \u00B7 NLI: ${s.nli_backend}`;
           }
           if (benchResp.ok) {

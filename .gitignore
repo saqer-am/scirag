@@ -12,6 +12,7 @@ venv/
 htmlcov/
 .mypy_cache/
 .ruff_cache/
+.cache/
 *.log
 .DS_Store
 Thumbs.db

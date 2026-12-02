@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import re
@@ -9,7 +10,7 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Callable, Literal
+from typing import Any, Callable, Literal, Sequence
 
 try:
     from fastapi import FastAPI, Header, HTTPException
@@ -57,12 +58,13 @@ except ImportError:  # pragma: no cover - lightweight router fallback when fasta
             return _dec
 
 from scirag.eval_harness import DEFAULT_ABLATION_CONFIGS, evaluate_mode, load_benchmark
-from scirag.ingest import chunk_document, parse_europepmc_xml, parse_jsonl, parse_markdown, parse_pubmed_xml
+from scirag.ingest import chunk_document, ingest_file, parse_europepmc_xml, parse_jsonl, parse_markdown, parse_pubmed_xml
 from scirag.live_apis import (
     fetch_live_clinical_trials,
     fetch_live_europepmc_enrichment,
     fetch_live_pubmed,
     fetch_live_pubmed_by_pmid,
+    fetch_live_pubmed_with_total,
     format_bibtex,
     optional_llm_summarize,
 )
@@ -91,11 +93,11 @@ class QueryRequest(BaseModel):
 
 class LiveQueryRequest(BaseModel):
     query: str = Field(..., min_length=2)
-    top_k: int = Field(default=5, ge=1, le=20)
+    top_k: int = Field(default=5, ge=1, le=50)
     mode: Literal["dense", "bm25", "hybrid", "hybrid_rerank", "full"] = "hybrid_rerank"
     enable_gate: bool = True
     source: Literal["local", "live", "hybrid_live"] = "live"
-    max_live_docs: int = Field(default=12, ge=1, le=30)
+    max_live_docs: int = Field(default=25, ge=1, le=1000)
     include_trials: bool = True
     llm_provider: Literal["extractive", "gemini", "openai", "ollama"] = "extractive"
     llm_model: str | None = None
@@ -105,10 +107,27 @@ class LiveQueryResponse(BaseModel):
     grounded_answer: GroundedAnswer
     source_mode: Literal["local", "live", "hybrid_live"]
     live_docs_ingested: int = 0
+    pubmed_total_count: int = 0
+    all_papers: list[dict[str, Any]] = Field(default_factory=list)
     paper_metadata: dict[str, dict[str, Any]] = Field(default_factory=dict)
     clinical_trials: list[dict[str, Any]] = Field(default_factory=list)
     bibtex: str = ""
     llm_used: str = "extractive"
+
+
+class HarvestRequest(BaseModel):
+    query: str = Field(..., min_length=2)
+    max_docs: int = Field(default=500, ge=1, le=1000)
+    persist_cache: bool = True
+
+
+class HarvestResponse(BaseModel):
+    query: str
+    pubmed_total_count: int = 0
+    fetched_docs: int = 0
+    newly_added_docs: int = 0
+    total_local_documents: int = 0
+    total_local_chunks: int = 0
 
 
 class IngestRequest(BaseModel):
@@ -457,8 +476,60 @@ def _default_ablation_json_path() -> Path:
     return _repo_root() / "benchmarks" / "latest_ablation.json"
 
 
+def _default_harvest_cache_path() -> Path:
+    return _repo_root() / ".cache" / "harvested_pubmed.jsonl.gz"
+
+
 def _workbench_html_path() -> Path:
     return Path(__file__).resolve().parent / "web" / "index.html"
+
+
+def _short_authors(authors: Sequence[str]) -> str:
+    if not authors:
+        return ""
+    if len(authors) == 1:
+        return authors[0]
+    if len(authors) == 2:
+        return f"{authors[0]}, {authors[1]}"
+    return f"{authors[0]} et al."
+
+
+def _build_paper_summary(doc: DocumentRecord, meta: dict[str, Any]) -> dict[str, Any]:
+    authors = doc.authors or list(meta.get("authors") or [])
+    return {
+        "pmid": _strip_pmid_prefix(doc.pmid),
+        "title": doc.title,
+        "journal": doc.journal or meta.get("journal") or "",
+        "year": doc.year if doc.year is not None else meta.get("year"),
+        "authors_short": _short_authors(authors),
+        "cited_by_count": meta.get("cited_by_count"),
+        "pmcid": meta.get("pmcid"),
+        "pdf_url": meta.get("pdf_url"),
+        "has_abstract": bool(
+            (doc.abstract or "").strip() or any((v or "").strip() for v in doc.sections.values())
+        ),
+    }
+
+
+def _persist_harvest_cache(cache_path: Path, new_docs: Sequence[DocumentRecord]) -> None:
+    existing: list[DocumentRecord] = []
+    if cache_path.exists():
+        try:
+            existing = ingest_file(cache_path)
+        except Exception:
+            existing = []
+    by_pmid: dict[str, DocumentRecord] = {}
+    order: list[str] = []
+    for doc in list(existing) + list(new_docs):
+        key = _strip_pmid_prefix(doc.pmid)
+        if not key or key in by_pmid:
+            continue
+        by_pmid[key] = doc
+        order.append(key)
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(cache_path, "wt", encoding="utf-8") as fh:
+        for key in order:
+            fh.write(by_pmid[key].model_dump_json() + "\n")
 
 
 def _merge_live_documents(
@@ -622,6 +693,18 @@ def create_app(pipeline: SciRAGPipeline | None = None) -> FastAPI:
     if pipeline is None:
         corpus = _default_corpus_path()
         pipeline = SciRAGPipeline.from_corpus([corpus]) if corpus is not None else SciRAGPipeline()
+        harvest_cache = _default_harvest_cache_path()
+        if (
+            harvest_cache.exists()
+            and not os.environ.get("PYTEST_CURRENT_TEST")
+            and os.environ.get("SCIRAG_LOAD_HARVEST_CACHE", "1") != "0"
+        ):
+            try:
+                cached_docs = ingest_file(harvest_cache)
+                if cached_docs:
+                    pipeline.add_documents(cached_docs, replace=False)
+            except Exception:
+                pass
     app.state.pipeline = pipeline
     app.state.live_doc_cache: dict[str, DocumentRecord] = {}
     app.state.live_meta_cache: dict[str, dict[str, Any]] = {}
@@ -722,6 +805,7 @@ def create_app(pipeline: SciRAGPipeline | None = None) -> FastAPI:
         live_docs: list[DocumentRecord] = []
         epmc_meta: dict[str, dict[str, Any]] = {}
         trials: list[dict[str, Any]] = []
+        pubmed_total_count = 0
 
         if req.source == "local":
             if not pipe.chunks:
@@ -731,14 +815,14 @@ def create_app(pipeline: SciRAGPipeline | None = None) -> FastAPI:
                 trials = fetch_live_clinical_trials(req.query, max_studies=5)
         else:
             with ThreadPoolExecutor(max_workers=3) as pool:
-                fut_pm = pool.submit(fetch_live_pubmed, req.query, req.max_live_docs)
+                fut_pm = pool.submit(fetch_live_pubmed_with_total, req.query, req.max_live_docs)
                 fut_epmc = pool.submit(fetch_live_europepmc_enrichment, req.query, req.max_live_docs)
                 fut_trials = (
                     pool.submit(fetch_live_clinical_trials, req.query, None, 5)
                     if req.include_trials
                     else None
                 )
-                pm_docs = fut_pm.result()
+                pm_docs, pubmed_total_count = fut_pm.result()
                 epmc_docs, epmc_meta = fut_epmc.result()
                 if fut_trials is not None:
                     trials = fut_trials.result()
@@ -803,21 +887,75 @@ def create_app(pipeline: SciRAGPipeline | None = None) -> FastAPI:
         cited_docs = [doc_map[p] for p in cited_pmids if p in doc_map]
         bibtex = format_bibtex(cited_docs)
 
-        relevant_meta: dict[str, dict[str, Any]] = {}
+        all_papers: list[dict[str, Any]] = []
+        seen_paper_pmids: set[str] = set()
+        source_docs_for_list: list[DocumentRecord] = []
+        if req.source != "local":
+            source_docs_for_list.extend(live_docs)
         for pas in grounded.retrieved_passages:
             p = _strip_pmid_prefix(pas.chunk.pmid)
-            meta = epmc_meta.get(p) or app.state.live_meta_cache.get(p)
+            if p in doc_map:
+                source_docs_for_list.append(doc_map[p])
+
+        relevant_meta: dict[str, dict[str, Any]] = {}
+        for doc in source_docs_for_list:
+            p = _strip_pmid_prefix(doc.pmid)
+            if not p or p in seen_paper_pmids:
+                continue
+            seen_paper_pmids.add(p)
+            meta = epmc_meta.get(p) or app.state.live_meta_cache.get(p) or {}
+            all_papers.append(_build_paper_summary(doc, meta))
             if meta:
                 relevant_meta[p] = meta
+
+        for pas in grounded.retrieved_passages:
+            p = _strip_pmid_prefix(pas.chunk.pmid)
+            if p and p not in relevant_meta:
+                meta = epmc_meta.get(p) or app.state.live_meta_cache.get(p)
+                if meta:
+                    relevant_meta[p] = meta
 
         return LiveQueryResponse(
             grounded_answer=grounded,
             source_mode=req.source,
             live_docs_ingested=len(live_docs),
+            pubmed_total_count=pubmed_total_count,
+            all_papers=all_papers,
             paper_metadata=relevant_meta,
             clinical_trials=trials,
             bibtex=bibtex,
             llm_used=llm_used,
+        )
+
+    @app.post("/v1/harvest", response_model=HarvestResponse)
+    def harvest_endpoint(req: HarvestRequest) -> HarvestResponse:
+        pipe: SciRAGPipeline = app.state.pipeline
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            fut_pm = pool.submit(fetch_live_pubmed_with_total, req.query, req.max_docs)
+            fut_epmc = pool.submit(fetch_live_europepmc_enrichment, req.query, req.max_docs)
+            pm_docs, pubmed_total_count = fut_pm.result()
+            epmc_docs, epmc_meta = fut_epmc.result()
+
+        merged = _merge_live_documents(pm_docs, epmc_docs, epmc_meta)
+        for doc in merged:
+            app.state.live_doc_cache[_strip_pmid_prefix(doc.pmid)] = doc
+        for pmid_key, meta_val in epmc_meta.items():
+            app.state.live_meta_cache[_strip_pmid_prefix(pmid_key)] = meta_val
+
+        existing_pmids = {_strip_pmid_prefix(d.pmid) for d in pipe.documents}
+        new_docs = [doc for doc in merged if _strip_pmid_prefix(doc.pmid) not in existing_pmids]
+        if new_docs:
+            pipe.add_documents(new_docs, replace=False)
+            if req.persist_cache:
+                _persist_harvest_cache(_default_harvest_cache_path(), new_docs)
+
+        return HarvestResponse(
+            query=req.query.strip(),
+            pubmed_total_count=pubmed_total_count,
+            fetched_docs=len(merged),
+            newly_added_docs=len(new_docs),
+            total_local_documents=len(pipe.documents),
+            total_local_chunks=len(pipe.chunks),
         )
 
     @app.get("/v1/trials")

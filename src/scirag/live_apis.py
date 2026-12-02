@@ -142,6 +142,17 @@ def _http_get_text(url: str, *, timeout_s: float = _DEFAULT_TIMEOUT_S) -> str:
     return raw.decode("utf-8", errors="replace")
 
 
+def _http_get_text_with_retry(url: str, *, timeout_s: float = _DEFAULT_TIMEOUT_S) -> str:
+    """Perform HTTP GET with a single 0.8s backoff retry on transient 429/503 responses."""
+    try:
+        return _http_get_text(url, timeout_s=timeout_s)
+    except urllib.error.HTTPError as exc:
+        if exc.code in {429, 503}:
+            time.sleep(0.8)
+            return _http_get_text(url, timeout_s=timeout_s)
+        raise
+
+
 def _http_post_json(
     url: str,
     payload: dict[str, Any],
@@ -166,51 +177,119 @@ def _strip_tags(text: str) -> str:
     return re.sub(r"\s+", " ", _HTML_TAG_RE.sub("", text or "")).strip()
 
 
-def fetch_live_pubmed(query: str, max_results: int = 12) -> list[DocumentRecord]:
-    """Query NCBI PubMed E-utilities (esearch + efetch XML) and return DocumentRecords."""
+def fetch_live_pubmed_with_total(query: str, max_results: int = 25) -> tuple[list[DocumentRecord], int]:
+    """Query NCBI PubMed E-utilities with WebEnv/query_key batch paging and return (docs, total_count)."""
     clean_q = (query or "").strip()
     if not clean_q or max_results <= 0:
-        return []
+        return [], 0
 
-    cache_key = (clean_q.lower(), int(max_results))
+    req_limit = max(1, min(1000, int(max_results)))
+    cache_key = (clean_q.lower(), req_limit)
     hit, cached = _PUBMED_CACHE.get(cache_key)
     if hit:
-        return list(cached)
+        docs_c, total_c = cached
+        return list(docs_c), int(total_c)
+
+    ncbi_api_key = os.environ.get("NCBI_API_KEY", "").strip()
+    batch_sleep = 0.12 if ncbi_api_key else 0.36
 
     try:
-        esearch_params = urllib.parse.urlencode(
-            {
-                "db": "pubmed",
-                "term": clean_q,
-                "retmax": str(int(max_results)),
-                "sort": "relevance",
-                "retmode": "json",
-            }
-        )
+        esearch_dict: dict[str, str] = {
+            "db": "pubmed",
+            "term": clean_q,
+            "retmode": "json",
+            "retmax": str(req_limit),
+            "usehistory": "y",
+            "sort": "relevance",
+        }
+        if ncbi_api_key:
+            esearch_dict["api_key"] = ncbi_api_key
+        esearch_params = urllib.parse.urlencode(esearch_dict)
         esearch_url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?{esearch_params}"
-        esearch_data = json.loads(_http_get_text(esearch_url, timeout_s=_DEFAULT_TIMEOUT_S))
-        idlist = [str(p).strip() for p in esearch_data.get("esearchresult", {}).get("idlist", []) if str(p).strip()]
-        if not idlist:
-            _PUBMED_CACHE.set(cache_key, [])
-            return []
+        esearch_data = json.loads(_http_get_text_with_retry(esearch_url, timeout_s=_DEFAULT_TIMEOUT_S))
+        esr = esearch_data.get("esearchresult") or {}
 
-        efetch_params = urllib.parse.urlencode(
-            {
-                "db": "pubmed",
-                "id": ",".join(idlist[:max_results]),
-                "retmode": "xml",
-            }
-        )
-        efetch_url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?{efetch_params}"
-        xml_text = _http_get_text(efetch_url, timeout_s=8.0)
-        records = parse_pubmed_xml(xml_text)
-        for rec in records:
-            _PUBMED_SINGLE_CACHE.set(rec.pmid, rec)
-        _PUBMED_CACHE.set(cache_key, records)
-        return list(records)
+        total_count = int(esr.get("count") or 0)
+        idlist = [str(p).strip() for p in (esr.get("idlist") or []) if str(p).strip()]
+        webenv = str(esr.get("webenv") or esr.get("WebEnv") or "").strip()
+        querykey = str(esr.get("querykey") or esr.get("QueryKey") or "").strip()
+        target = min(total_count if total_count > 0 else req_limit, req_limit)
+
+        if not idlist and not (webenv and querykey and total_count > 0):
+            _PUBMED_CACHE.set((clean_q.lower(), target), ([], total_count))
+            if req_limit != target:
+                _PUBMED_CACHE.set(cache_key, ([], total_count))
+            return [], total_count
+
+        all_records: list[DocumentRecord] = []
+        if webenv and querykey:
+            for retstart in range(0, target, 200):
+                batch_size = min(200, target - retstart)
+                if retstart > 0:
+                    time.sleep(batch_sleep)
+                efetch_dict: dict[str, str] = {
+                    "db": "pubmed",
+                    "retmode": "xml",
+                    "WebEnv": webenv,
+                    "query_key": querykey,
+                    "retstart": str(retstart),
+                    "retmax": str(batch_size),
+                }
+                if ncbi_api_key:
+                    efetch_dict["api_key"] = ncbi_api_key
+                efetch_url = (
+                    f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?{urllib.parse.urlencode(efetch_dict)}"
+                )
+                try:
+                    xml_text = _http_get_text_with_retry(efetch_url, timeout_s=18.0)
+                    all_records.extend(parse_pubmed_xml(xml_text))
+                except Exception as batch_exc:
+                    logger.warning("PubMed efetch batch retstart=%d failed: %s", retstart, batch_exc)
+                    break
+        else:
+            target_ids = idlist[:target]
+            for start in range(0, len(target_ids), 200):
+                if start > 0:
+                    time.sleep(batch_sleep)
+                batch_ids = target_ids[start : start + 200]
+                efetch_dict = {
+                    "db": "pubmed",
+                    "id": ",".join(batch_ids),
+                    "retmode": "xml",
+                }
+                if ncbi_api_key:
+                    efetch_dict["api_key"] = ncbi_api_key
+                efetch_url = (
+                    f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?{urllib.parse.urlencode(efetch_dict)}"
+                )
+                try:
+                    xml_text = _http_get_text_with_retry(efetch_url, timeout_s=18.0)
+                    all_records.extend(parse_pubmed_xml(xml_text))
+                except Exception as batch_exc:
+                    logger.warning("PubMed efetch id-batch start=%d failed: %s", start, batch_exc)
+                    break
+
+        records: list[DocumentRecord] = []
+        seen_pmids: set[str] = set()
+        for rec in all_records:
+            if rec.pmid and rec.pmid not in seen_pmids:
+                seen_pmids.add(rec.pmid)
+                records.append(rec)
+                _PUBMED_SINGLE_CACHE.set(rec.pmid, rec)
+
+        _PUBMED_CACHE.set((clean_q.lower(), target), (records, total_count))
+        if req_limit != target:
+            _PUBMED_CACHE.set(cache_key, (records, total_count))
+        return list(records), total_count
     except Exception as exc:
         logger.warning("PubMed live fetch failed: %s", exc)
-        return []
+        return [], 0
+
+
+def fetch_live_pubmed(query: str, max_results: int = 12) -> list[DocumentRecord]:
+    """Query NCBI PubMed E-utilities (esearch + efetch XML) and return DocumentRecords."""
+    docs, _ = fetch_live_pubmed_with_total(query, max_results=max_results)
+    return docs
 
 
 def fetch_live_pubmed_by_pmid(pmid: str) -> DocumentRecord | None:
@@ -289,14 +368,15 @@ def _extract_epmc_pdf_url(row: dict[str, Any], pmcid: str | None, is_open_access
 
 def fetch_live_europepmc_enrichment(
     query: str,
-    max_results: int = 12,
+    max_results: int = 25,
 ) -> tuple[list[DocumentRecord], dict[str, dict[str, Any]]]:
     """Query Europe PMC REST API for OA abstracts plus per-PMID citation/PDF metadata."""
     clean_q = (query or "").strip()
     if not clean_q or max_results <= 0:
         return [], {}
 
-    cache_key = (clean_q.lower(), int(max_results))
+    page_size = min(200, max(12, int(max_results)))
+    cache_key = (clean_q.lower(), page_size)
     hit, cached = _EUROPEPMC_CACHE.get(cache_key)
     if hit:
         docs_c, meta_c = cached
@@ -308,11 +388,11 @@ def fetch_live_europepmc_enrichment(
                 "query": clean_q,
                 "resultType": "core",
                 "format": "json",
-                "pageSize": str(int(max_results)),
+                "pageSize": str(page_size),
             }
         )
         url = f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?{params}"
-        data = json.loads(_http_get_text(url, timeout_s=_DEFAULT_TIMEOUT_S))
+        data = json.loads(_http_get_text(url, timeout_s=12.0))
         rows = data.get("resultList", {}).get("result", [])
 
         docs: list[DocumentRecord] = []
