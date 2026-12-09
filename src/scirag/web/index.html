@@ -1,2497 +1,1344 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <script>
     try {
-      const savedScheme = localStorage.getItem("scirag-color-scheme");
-      if (savedScheme === "light" || savedScheme === "dark") {
-        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      const scheme = localStorage.getItem('scirag-color-scheme');
+      if (scheme === 'light' || scheme === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = scheme;
       }
-    } catch (_) {}
+    } catch {}
   </script>
   <title>SciRAG v2.0 Biomedical Evidence</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%233c5cc2' d='m16 1 13 9-3 14-10 7L3 21 4 9Z'/%3E%3Cpath fill='%23adceff' d='m16 1 3 11-7 7L4 9Z'/%3E%3Cpath fill='%237695ee' d='m19 12 10-2-13 21-4-12Z'/%3E%3C/svg%3E">
   <style>
     :root {
       color-scheme: light dark;
-
-      --bg-light: #FAF7F0;
-      --bg-dark: #161412;
-      --surface-light: #FFFFFF;
-      --surface-dark: #201D19;
-      --surface-alt-light: #F2EDE2;
-      --surface-alt-dark: #29241E;
-      --border-light: #DDD6C7;
-      --border-dark: #3D362D;
-      --border-strong-light: #9A907F;
-      --border-strong-dark: #6B5F52;
-      --text-light: #181715;
-      --text-dark: #F2ECE1;
-      --muted-light: #524C43;
-      --muted-dark: #C5BCAE;
-      --accent-light: #8F2D1E;
-      --accent-dark: #E26D5A;
-      --accent-text-light: #FFFFFF;
-      --accent-text-dark: #161412;
-      --ok-light: #166534;
-      --ok-dark: #6EE7B7;
-      --ok-bg-light: #ECFDF5;
-      --ok-bg-dark: #142B1F;
-      --warn-light: #9A4407;
-      --warn-dark: #FCD34D;
-      --warn-bg-light: #FFFBEB;
-      --warn-bg-dark: #2C2312;
-      --bad-light: #991B1B;
-      --bad-dark: #FCA5A5;
-      --bad-bg-light: #FEF2F2;
-      --bad-bg-dark: #301717;
-      --mark-bg-light: #FDE68A;
-      --mark-bg-dark: #5B4212;
-      --mark-text-light: #181715;
-      --mark-text-dark: #FAF7F0;
-
-      --bg: var(--bg-light);
-      --surface: var(--surface-light);
-      --surface-alt: var(--surface-alt-light);
-      --border: var(--border-light);
-      --border-strong: var(--border-strong-light);
-      --text: var(--text-light);
-      --muted: var(--muted-light);
-      --accent: var(--accent-light);
-      --accent-text: var(--accent-text-light);
-      --ok: var(--ok-light);
-      --ok-bg: var(--ok-bg-light);
-      --warn: var(--warn-light);
-      --warn-bg: var(--warn-bg-light);
-      --bad: var(--bad-light);
-      --bad-bg: var(--bad-bg-light);
-      --mark-bg: var(--mark-bg-light);
-      --mark-text: var(--mark-text-light);
-
-      @media (prefers-color-scheme: dark) {
-        --bg: var(--bg-dark);
-        --surface: var(--surface-dark);
-        --surface-alt: var(--surface-alt-dark);
-        --border: var(--border-dark);
-        --border-strong: var(--border-strong-dark);
-        --text: var(--text-dark);
-        --muted: var(--muted-dark);
-        --accent: var(--accent-dark);
-        --accent-text: var(--accent-text-dark);
-        --ok: var(--ok-dark);
-        --ok-bg: var(--ok-bg-dark);
-        --warn: var(--warn-dark);
-        --warn-bg: var(--warn-bg-dark);
-        --bad: var(--bad-dark);
-        --bad-bg: var(--bad-bg-dark);
-        --mark-bg: var(--mark-bg-dark);
-        --mark-text: var(--mark-text-dark);
-      }
-
-      @supports (color: light-dark(white, black)) {
-        --bg: light-dark(var(--bg-light), var(--bg-dark));
-        --surface: light-dark(var(--surface-light), var(--surface-dark));
-        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
-        --border: light-dark(var(--border-light), var(--border-dark));
-        --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
-        --text: light-dark(var(--text-light), var(--text-dark));
-        --muted: light-dark(var(--muted-light), var(--muted-dark));
-        --accent: light-dark(var(--accent-light), var(--accent-dark));
-        --accent-text: light-dark(var(--accent-text-light), var(--accent-text-dark));
-        --ok: light-dark(var(--ok-light), var(--ok-dark));
-        --ok-bg: light-dark(var(--ok-bg-light), var(--ok-bg-dark));
-        --warn: light-dark(var(--warn-light), var(--warn-dark));
-        --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
-        --bad: light-dark(var(--bad-light), var(--bad-dark));
-        --bad-bg: light-dark(var(--bad-bg-light), var(--bad-bg-dark));
-        --mark-bg: light-dark(var(--mark-bg-light), var(--mark-bg-dark));
-        --mark-text: light-dark(var(--mark-text-light), var(--mark-text-dark));
-      }
-
-      &:has(> head > meta[name="color-scheme"][content="dark"]) {
-        color-scheme: dark;
-      }
-      &:has(> head > meta[name="color-scheme"][content="light"]) {
-        color-scheme: light;
-      }
-
-      --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
-      --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-
+      --ground: light-dark(#edf1f9, #0b0d15);
+      --mist: light-dark(#d8e3f8, #1c2440);
+      --halo: light-dark(#dde0f8, #241f40);
+      --glass: light-dark(rgb(252 253 255 / .78), rgb(21 24 36 / .76));
+      --glass-top: light-dark(rgb(255 255 255 / .97), rgb(34 38 54 / .89));
+      --glass-deep: light-dark(#f6f8fd, #161926);
+      --nav: light-dark(rgb(249 251 255 / .86), rgb(15 17 27 / .88));
+      --ink: light-dark(#15192a, #f4f6fd);
+      --muted: light-dark(#4e556e, #b1b8ce);
+      --faint: light-dark(#606883, #98a0ba);
+      --line: light-dark(rgb(38 50 88 / .15), rgb(198 214 252 / .13));
+      --rim: light-dark(rgb(255 255 255 / .96), rgb(224 236 255 / .17));
+      --shade: light-dark(rgb(30 42 82 / .11), rgb(0 0 0 / .32));
+      --well: light-dark(rgb(48 64 118 / .048), rgb(220 232 255 / .046));
+      --accent: light-dark(#2b4ca8, #9dc0ff);
+      --iris: light-dark(#4c45ad, #a4a4f9);
+      --wash: light-dark(rgb(48 82 184 / .10), rgb(138 176 255 / .13));
+      --soft-edge: light-dark(rgb(64 96 184 / .32), rgb(164 196 255 / .34));
+      --button-start: light-dark(#3b60c4, #c9deff);
+      --button-end: light-dark(#34429e, #9fb4f9);
+      --button-ink: light-dark(#ffffff, #101936);
+      --ok: light-dark(#136c53, #73e8c0);
+      --ok-wash: light-dark(rgb(19 108 83 / .10), rgb(115 232 192 / .13));
+      --warn: light-dark(#9a5908, #f8cb70);
+      --warn-wash: light-dark(rgb(154 89 8 / .11), rgb(248 203 112 / .14));
+      --error: light-dark(#9e2240, #ffa6bc);
+      --error-wash: light-dark(rgb(158 34 64 / .10), rgb(255 166 188 / .14));
+      --mark-bg: light-dark(rgb(245 190 66 / .28), rgb(245 194 82 / .24));
+      --plate: light-dark(#ffffff, #f8faff);
+      --plate-edge: light-dark(#e2e7f4, #dfe5f2);
+      --plate-ink: light-dark(#4b5575, #4b5575);
+      --peer: light-dark(#7d849c, #8b92aa);
+      --shine: #ffffff;
+      --cut-shadow: light-dark(#2c3764, #0a0c16);
+      --sans: "Inter", "Segoe UI Variable Text", "Plus Jakarta Sans", system-ui, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
       accent-color: var(--accent);
     }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
 
-    @media (forced-colors: active) {
-      :root {
-        --bg: Canvas;
-        --surface: Canvas;
-        --surface-alt: Canvas;
-        --border: GrayText;
-        --border-strong: CanvasText;
-        --text: CanvasText;
-        --muted: GrayText;
-        --accent: Highlight;
-        --accent-text: HighlightText;
-        --ok: CanvasText;
-        --ok-bg: Canvas;
-        --warn: CanvasText;
-        --warn-bg: Canvas;
-        --bad: CanvasText;
-        --bad-bg: Canvas;
-        --mark-bg: Highlight;
-        --mark-text: HighlightText;
-      }
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
-
+    *, *::before, *::after { box-sizing: border-box; }
     body {
-      margin: 0;
-      font-family: var(--font-sans);
-      font-size: 1rem;
-      line-height: 1.55;
-      background-color: var(--bg);
-      color: var(--text);
-      overflow-wrap: break-word;
-    }
-
-    .skip-link {
-      position: absolute;
-      inset-block-start: -100%;
-      inset-inline-start: 1rem;
-      padding: 0.6rem 1rem;
-      background: var(--accent);
-      color: var(--accent-text);
-      font-weight: 600;
-      text-decoration: none;
-      border-radius: 0.25rem;
-      z-index: 50;
-    }
-    .skip-link:focus {
-      inset-block-start: 0.75rem;
-    }
-
-    .page-shell {
-      max-inline-size: 80rem;
-      margin-inline: auto;
-      padding: 1rem 1.25rem 3rem;
-    }
-
-    /* Header & Top Controls */
-    header.masthead {
-      padding-block: 0.5rem 1.1rem;
-      border-block-end: 2px solid var(--border-strong);
-      margin-block-end: 1.25rem;
-    }
-
-    .masthead-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.85rem;
-    }
-
-    .brand-block h1 {
-      margin: 0;
-      font-family: var(--font-serif);
-      font-size: clamp(1.65rem, 1.35rem + 1.1vw, 2.15rem);
-      font-weight: 600;
-      line-height: 1.12;
-      letter-spacing: -0.02em;
-    }
-
-    .brand-sub {
-      margin: 0.25rem 0 0;
-      color: var(--muted);
-      font-size: 0.9rem;
-    }
-
-    .topbar-controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .control-select {
-      min-block-size: 2.15rem;
-      padding: 0.25rem 0.6rem;
-      border-radius: 0.3rem;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      font-family: var(--font-sans);
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .model-popover {
-      position: relative;
-    }
-
-    .model-popover summary {
-      list-style: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      min-block-size: 2.15rem;
-      padding: 0.25rem 0.7rem;
-      border-radius: 0.3rem;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .model-popover summary::-webkit-details-marker {
-      display: none;
-    }
-
-    .model-popover-panel {
-      position: absolute;
-      inset-inline-end: 0;
-      inset-block-start: calc(100% + 0.35rem);
-      z-index: 30;
-      inline-size: min(20rem, 90vw);
-      padding: 0.85rem;
-      border-radius: 0.35rem;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
-      display: flex;
-      flex-direction: column;
-      gap: 0.65rem;
-    }
-
-    .model-field label {
-      display: block;
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: var(--muted);
-      margin-block-end: 0.25rem;
-    }
-
-    .model-field input,
-    .model-field select {
-      inline-size: 100%;
-      min-block-size: 2.1rem;
-      padding: 0.3rem 0.55rem;
-      border-radius: 0.25rem;
-      border: 1px solid var(--border-strong);
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font-sans);
-      font-size: 0.84rem;
-    }
-
-    .model-hint {
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin: 0;
-    }
-
-    .theme-segmented {
-      display: inline-flex;
-      border: 1px solid var(--border-strong);
-      border-radius: 0.3rem;
-      background: var(--surface-alt);
-      padding: 0.12rem;
-      gap: 0.12rem;
-    }
-
-    .theme-segmented button {
-      min-block-size: 1.9rem;
-      padding: 0.2rem 0.55rem;
-      border: 0;
-      border-radius: 0.22rem;
-      background: transparent;
-      color: var(--muted);
-      font-family: var(--font-sans);
-      font-size: 0.78rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .theme-segmented button[aria-pressed="true"] {
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .status-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      margin-block-start: 0.65rem;
-    }
-
-    .meta-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.15rem 0.55rem;
-      border-radius: 0.25rem;
-      border: 1px solid var(--border);
-      background: var(--surface-alt);
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      font-weight: 500;
-      color: var(--muted);
-    }
-
-    h2, h3 {
-      font-family: var(--font-serif);
-      line-height: 1.25;
-      text-wrap: balance;
-      margin-top: 0;
-    }
-
-    p {
-      text-wrap: pretty;
-    }
-
-    button:focus-visible,
-    input:focus-visible,
-    select:focus-visible,
-    textarea:focus-visible,
-    a:focus-visible,
-    summary:focus-visible,
-    .table-wrapper:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
-    }
-
-    /* Search Band */
-    .inquiry-band {
-      margin-block-end: 1.25rem;
-    }
-
-    .search-sheet {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 0.35rem;
-      padding: 0.95rem 1.05rem;
-    }
-
-    .query-form-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 0.7rem;
-    }
-
-    .field-label {
-      display: block;
-      font-size: 0.86rem;
-      font-weight: 600;
-      margin-block-end: 0.25rem;
-    }
-
-    .search-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.6rem;
-    }
-
-    .depth-select {
-      min-block-size: 2.85rem;
-      padding: 0.4rem 0.7rem;
-      border-radius: 0.3rem;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      font-family: var(--font-sans);
-      font-size: 0.84rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .depth-select:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    input[type="search"] {
-      flex: 1 1 20rem;
-      min-block-size: 2.85rem;
-      padding: 0.55rem 0.85rem;
-      border-radius: 0.3rem;
-      border: 1px solid var(--border-strong);
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font-sans);
-      font-size: 0.98rem;
-      line-height: 1.4;
-    }
-
-    button.btn-primary {
-      min-block-size: 2.6rem;
-      padding: 0.5rem 1.15rem;
-      border-radius: 0.3rem;
-      border: 1px solid var(--accent);
-      background: var(--accent);
-      color: var(--accent-text);
-      font-family: var(--font-sans);
-      font-size: 0.88rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button.btn-primary:disabled {
-      opacity: 0.65;
-      cursor: wait;
-    }
-
-    button.btn-secondary {
-      min-block-size: 2.1rem;
-      padding: 0.3rem 0.75rem;
-      border-radius: 0.28rem;
-      border: 1px solid var(--border-strong);
-      background: var(--surface-alt);
-      color: var(--text);
-      font-family: var(--font-sans);
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .try-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.4rem;
-    }
-
-    .try-label {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: var(--muted);
-      margin-inline-end: 0.2rem;
-    }
-
-    button.try-chip {
-      padding: 0.22rem 0.6rem;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface-alt);
-      color: var(--text);
-      font-family: var(--font-sans);
-      font-size: 0.78rem;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    button.try-chip:hover,
-    button.try-chip[aria-pressed="true"] {
-      border-color: var(--accent);
-      color: var(--accent);
-      background: var(--surface);
-    }
-
-    .controls-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding-block-start: 0.5rem;
-      border-block-start: 1px solid var(--border);
-    }
-
-    fieldset.mode-group {
-      border: 0;
-      padding: 0;
-      margin: 0;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.8rem;
-    }
-
-    fieldset.mode-group legend {
-      float: inline-start;
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: var(--muted);
-      margin-inline-end: 0.4rem;
-      padding-block: 0.2rem;
-    }
-
-    .radio-item, .checkbox-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      font-size: 0.82rem;
-    }
-
-    /* Two-Column Workspace */
-    .workspace-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 1.25rem;
-      align-items: start;
-      margin-block-end: 1.25rem;
-    }
-
-    @media (min-width: 62rem) {
-      .workspace-grid {
-        grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
-      }
-      aside.sticky-paper {
-        position: sticky;
-        top: 1rem;
-      }
-    }
-
-    .editorial-sheet {
-      container-type: inline-size;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 0.35rem;
-      padding: 1.15rem;
-    }
-
-    .sheet-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      padding-block-end: 0.7rem;
-      border-block-end: 1px solid var(--border);
-      margin-block-end: 0.9rem;
-    }
-
-    .sheet-header h2 {
-      margin: 0;
-      font-size: 1.26rem;
-      font-weight: 600;
-    }
-
-    .sheet-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.4rem;
-    }
-
-    .sheet-meta {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      color: var(--muted);
-    }
-
-    /* Verdict Banner */
-    .verdict-banner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.7rem;
-      padding: 0.85rem 0.95rem;
-      border-radius: 0.3rem;
-      border: 1px solid var(--border);
-      border-inline-start: 4px solid var(--accent);
-      background: var(--surface-alt);
-      margin-block-end: 0.95rem;
-    }
-
-    .verdict-banner[data-status="GROUNDED"] {
-      border-inline-start-color: var(--ok);
-      background: var(--ok-bg);
-    }
-    .verdict-banner[data-status="CONFLICTING_EVIDENCE"],
-    .verdict-banner[data-status="PARTIALLY_SUPPORTED"] {
-      border-inline-start-color: var(--warn);
-      background: var(--warn-bg);
-    }
-    .verdict-banner[data-status="INSUFFICIENT_EVIDENCE"],
-    .verdict-banner[data-status="CONTRADICTED"] {
-      border-inline-start-color: var(--bad);
-      background: var(--bad-bg);
-    }
-
-    .verdict-lead {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.6rem;
-    }
-
-    .verdict-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-inline-size: 1.65rem;
-      min-block-size: 1.65rem;
-      border-radius: 999px;
-      border: 1px solid currentColor;
-      font-weight: 700;
-      font-size: 0.88rem;
-      flex-shrink: 0;
-    }
-
-    .verdict-banner[data-status="GROUNDED"] .verdict-icon { color: var(--ok); }
-    .verdict-banner[data-status="CONFLICTING_EVIDENCE"] .verdict-icon,
-    .verdict-banner[data-status="PARTIALLY_SUPPORTED"] .verdict-icon { color: var(--warn); }
-    .verdict-banner[data-status="INSUFFICIENT_EVIDENCE"] .verdict-icon,
-    .verdict-banner[data-status="CONTRADICTED"] .verdict-icon { color: var(--bad); }
-
-    .verdict-title {
-      font-weight: 700;
-      font-size: 0.94rem;
-    }
-
-    .verdict-sub {
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin-block-start: 0.2rem;
-    }
-
-    .status-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.3rem;
-      min-block-size: 1.55rem;
-      padding: 0.12rem 0.5rem;
-      border-radius: 0.25rem;
-      border: 1px solid var(--border-strong);
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      font-weight: 600;
-      background: var(--surface);
-      color: var(--text);
-    }
-
-    .status-chip.ok { color: var(--ok); border-color: var(--ok); }
-    .status-chip.warn { color: var(--warn); border-color: var(--warn); }
-    .status-chip.bad { color: var(--bad); border-color: var(--bad); }
-
-    /* Claims List */
-    .brief-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.65rem;
-      margin-block-end: 1.15rem;
-    }
-
-    .brief-item {
-      border: 1px solid var(--border);
-      border-radius: 0.3rem;
-      padding: 0.8rem 0.9rem;
-      background: var(--bg);
-      transition: border-color 120ms ease, background-color 120ms ease;
-    }
-
-    .brief-item.is-selected {
-      border-color: var(--accent);
-      border-inline-start: 4px solid var(--accent);
-      background: var(--surface-alt);
-    }
-
-    .brief-sentence-btn {
-      display: block;
-      inline-size: 100%;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: var(--text);
-      text-align: start;
-      font-family: var(--font-serif);
-      font-size: 1.05rem;
-      line-height: 1.58;
-      max-inline-size: 65ch;
-      cursor: pointer;
-    }
-
-    .brief-sentence-btn:hover {
-      color: var(--accent);
-    }
-
-    .footnote-badge {
-      display: inline-block;
-      margin-inline-start: 0.25rem;
-      padding: 0.04rem 0.32rem;
-      border-radius: 0.2rem;
-      background: var(--surface-alt);
-      border: 1px solid var(--border-strong);
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
-      font-weight: 600;
-      color: var(--accent);
-      vertical-align: super;
-    }
-
-    .brief-meta-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      margin-block-start: 0.5rem;
-      font-size: 0.78rem;
-    }
-
-    .brief-reason {
-      font-size: 0.79rem;
-      color: var(--muted);
-      margin-block-start: 0.3rem;
-    }
-
-    .contradiction-box {
-      margin-block-end: 1.15rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.6rem;
-    }
-
-    .contradiction-card {
-      padding: 0.8rem 0.9rem;
-      border-radius: 0.3rem;
-      border: 1px solid var(--warn);
-      background: var(--warn-bg);
-    }
-
-    .contradiction-card h3 {
-      font-size: 0.96rem;
-      margin-block-end: 0.4rem;
-    }
-
-    /* ClinicalTrials.gov matches */
-    .trials-section {
-      margin-block-end: 1.15rem;
-      padding-block-start: 0.9rem;
-      border-block-start: 1px solid var(--border);
-    }
-
-    .trials-section h3 {
-      font-size: 1.06rem;
-      margin-block-end: 0.55rem;
-    }
-
-    .trials-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.55rem;
-    }
-
-    .trial-card {
-      padding: 0.7rem 0.85rem;
-      border: 1px solid var(--border);
-      border-radius: 0.3rem;
-      background: var(--bg);
-    }
-
-    .trial-top {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.4rem;
-      margin-block-end: 0.3rem;
-    }
-
-    .nct-badge {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      font-weight: 600;
-      padding: 0.1rem 0.45rem;
-      border-radius: 0.2rem;
-      background: var(--surface-alt);
-      border: 1px solid var(--border-strong);
-      color: var(--accent);
-      text-decoration: none;
-    }
-    .nct-badge:hover {
-      text-decoration: underline;
-    }
-
-    .trial-title {
-      font-weight: 600;
-      font-size: 0.88rem;
-      line-height: 1.35;
-      margin-block-end: 0.25rem;
-    }
-
-    .trial-meta {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      color: var(--muted);
-    }
-
-    /* Browsable Retrieved Papers */
-    .papers-section {
-      margin-block-end: 1.15rem;
-      padding-block-start: 0.9rem;
-      border-block-start: 1px solid var(--border);
-    }
-
-    .papers-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      margin-block-end: 0.55rem;
-    }
-
-    .papers-header h3 {
-      font-size: 1.06rem;
-      margin: 0;
-    }
-
-    .papers-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-block-end: 0.6rem;
-    }
-
-    .papers-toolbar input[type="search"] {
-      flex: 1 1 13rem;
-      min-block-size: 2.15rem;
-      padding: 0.3rem 0.65rem;
-      font-size: 0.84rem;
-    }
-
-    .papers-table-wrapper {
-      max-block-size: 24rem;
-    }
-
-    table.papers-table tbody tr {
-      cursor: pointer;
-    }
-
-    table.papers-table tbody tr:hover td,
-    table.papers-table tbody tr:hover th {
-      background: var(--surface-alt);
-    }
-
-    table.papers-table tbody tr.is-selected-row td,
-    table.papers-table tbody tr.is-selected-row th {
-      background: var(--surface-alt);
-    }
-
-    table.papers-table tbody tr.is-selected-row th {
+      margin: 0; color: var(--ink); font: 15px/1.45 var(--sans); font-variant-numeric: tabular-nums;
+      background: radial-gradient(80% 50vh at 8% 1% in oklab, var(--mist), transparent 80%),
+        radial-gradient(56% 70vh at 96% 20% in oklab, var(--halo), transparent 78%), var(--ground);
+      background-attachment: fixed;
+    }
+    h1, h2, h3, p, figure { margin: 0; }
+    h1 { font-size: clamp(32px, 3.3vw, 49px); font-weight: 640; letter-spacing: -.058em; line-height: 1.08; }
+    h2 { font-size: 21px; letter-spacing: -.036em; line-height: 1.25; font-weight: 650; }
+    h3 { font-size: 16px; letter-spacing: -.015em; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button, summary, select { cursor: pointer; }
+    button { background: none; border: 0; padding: 0; }
+    button:disabled { cursor: default; opacity: .55; }
+    input:not([type="checkbox"]), select, textarea {
+      max-width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 8px;
+      background: var(--glass-deep); padding: 9px 11px;
+    }
+    textarea { resize: vertical; width: 100%; }
+    input[type="checkbox"] { width: 16px; height: 16px; margin: 0; flex: none; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    .defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+    .icon { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+    .skip:focus { position: fixed; z-index: 20; top: 8px; left: 8px; clip-path: none; width: auto; height: auto; padding: 8px 14px; background: var(--glass-deep); }
+    .glass {
+      min-width: 0; border: 1px solid var(--line); border-radius: 17px;
+      background: linear-gradient(145deg in oklab, var(--glass-top), var(--glass) 65%);
+      border-top-color: color-mix(in oklab, var(--rim) 48%, var(--line));
+      backdrop-filter: blur(18px) saturate(145%);
+      box-shadow: inset 0 1px 0 var(--rim), 0 3px 9px -6px var(--shade), 0 14px 32px -20px var(--shade);
+    }
+    .btn, .primary, .link-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 8px 12px; min-height: 34px; border-radius: 8px; font-size: 13px; font-weight: 600; line-height: 1.25;
+      border: 1px solid var(--line); background: var(--glass); text-decoration: none;
+    }
+    .btn:hover:not(:disabled), .link-btn:hover { background: var(--wash); border-color: var(--soft-edge); }
+    .primary {
+      padding-inline: 18px; color: var(--button-ink); border-color: var(--soft-edge);
+      background: linear-gradient(113deg in oklab, var(--button-start), var(--button-end));
+      box-shadow: inset 0 1px 0 color-mix(in oklab, var(--shine) 55%, transparent), 0 3px 7px -4px var(--cut-shadow);
+    }
+    .primary:active:not(:disabled) { transform: translateY(1px); }
+    .primary:hover:not(:disabled) { filter: brightness(1.06); }
+    .mono, .number { font-family: var(--mono); }
+    .eyebrow { font: 600 10px/1.4 var(--mono); letter-spacing: .13em; text-transform: uppercase; color: var(--accent); }
+    .muted, .empty { color: var(--muted); }
+    .empty { padding: 18px 0; font-size: 14px; }
+    .topbar { position: sticky; top: 0; z-index: 5; background: var(--nav); border-bottom: 1px solid var(--line); backdrop-filter: blur(20px); }
+    .nav-inner, main { width: min(1480px, 100%); margin-inline: auto; padding-inline: clamp(16px, 3.4vw, 54px); }
+    .nav-inner { height: 62px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+    .brand, .nav-tools, .head-title, .actions, .inline, .chips, .metric-label, .badge, .citation { display: flex; align-items: center; gap: 8px; }
+    .brand { width: max-content; gap: 9px; font-size: 24px; font-weight: 730; letter-spacing: -.065em; }
+    .brand svg { width: 31px; height: 35px; filter: drop-shadow(0 2px 3px var(--shade)); }
+    .brand h1 { font: inherit; letter-spacing: inherit; }
+    .edition { margin-left: 2px; padding: 3px 7px; font: 10px var(--mono); letter-spacing: .02em; border: 1px solid var(--soft-edge); border-radius: 5px; color: var(--accent); background: var(--wash); }
+    .nav-tools { justify-content: flex-end; }
+    .segment { display: inline-flex; align-items: stretch; background: var(--well); border: 1px solid var(--line); padding: 3px; gap: 2px; border-radius: 12px; min-width: 0; }
+    .segment button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 11px; border: 1px solid transparent; border-radius: 9px; font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--muted); }
+    .segment button:hover { color: var(--ink); background: var(--well); }
+    .segment button:is([aria-selected="true"], [aria-pressed="true"]) { background: var(--glass-top); color: var(--accent); border-color: var(--line); box-shadow: 0 1px 3px var(--shade); }
+    .segment button[aria-selected="true"]::after { content: ""; position: absolute; bottom: -1px; left: 21%; right: 21%; border-block-end: 2px solid var(--accent); }
+    .themes { border-radius: 9px; }
+    .themes button { font-size: 11px; padding: 5px 7px; border-radius: 6px; }
+    .tabs .icon { width: 15px; height: 15px; }
+    main { padding-top: 25px; padding-bottom: 48px; }
+    .hero { position: relative; isolation: isolate; }
+    .console { overflow: clip; }
+    .console .hero, .bench-hero { padding: 24px clamp(18px, 2vw, 30px) 18px; }
+    .hero::before { content: ""; pointer-events: none; z-index: -1; position: absolute; inset: 0; border-radius: inherit;
+      background: linear-gradient(110deg in oklab, transparent 34%, var(--wash)), radial-gradient(ellipse at top right, var(--wash), transparent 65%); }
+    .facet-art { position: absolute; right: 0; top: 0; width: 47%; height: 136px; z-index: -1; color: var(--accent); pointer-events: none; }
+    .console .facet-art { height: 115px; }
+    .hero-label { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .hero-label::before { content: ""; width: 20px; border-top: 2px solid var(--accent); }
+    .query-row { display: flex; align-items: stretch; gap: 10px; margin-top: 20px; }
+    .query-box { display: flex; flex: 1; align-items: center; min-width: 0; background: var(--glass-top); border: 1px solid var(--soft-edge); border-radius: 10px; box-shadow: 0 2px 5px -4px var(--shade); }
+    .query-box > .icon { margin-left: 14px; color: var(--accent); width: 20px; height: 20px; }
+    .query-box input { flex: 1; background: transparent; border: 0; height: 46px; font-size: 16px; font-weight: 550; }
+    .query-box:focus-within { outline: 2px solid var(--soft-edge); outline-offset: 1px; }
+    .query-option { display: flex; align-items: center; border-left: 1px solid var(--line); padding-inline: 12px; gap: 5px; }
+    .query-option .icon { width: 15px; color: var(--faint); }
+    .query-option select { border: 0; padding: 3px 0; border-radius: 3px; font-size: 12px; font-weight: 600; background: transparent; }
+    option { background: var(--glass-deep); color: var(--ink); }
+    .chips { overflow-x: auto; padding: 4px 2px; margin-top: 9px; scrollbar-width: thin; gap: 6px; }
+    .chip, .citation { white-space: nowrap; flex: none; padding: 4px 9px; border: 1px solid var(--line); border-radius: 20px; font-size: 11px; font-weight: 550; color: var(--muted); background: var(--glass); }
+    .chips button:hover, .chips button[aria-pressed="true"], .citation { color: var(--accent); background: var(--wash); border-color: var(--soft-edge); }
+    .console-foot { border-top: 1px solid var(--line); padding: 11px clamp(18px, 2vw, 30px); display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 0 12px; }
+    .actions { justify-content: flex-end; flex-wrap: wrap; }
+    .actions .btn { min-height: 29px; font-size: 11px; padding: 5px 9px; }
+    .actions .icon { width: 13px; height: 13px; }
+    summary { color: var(--muted); font-size: 13px; font-weight: 600; padding: 6px 0; }
+    summary:hover { color: var(--accent); }
+    #advancedDetails[open] { grid-column: 1/-1; }
+    #advancedDetails[open] + .actions { grid-column: 1/-1; }
+    .controls, .fields { display: grid; gap: 12px; }
+    .controls { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; padding: 17px 0; }
+    .field { display: grid; gap: 5px; min-width: 0; font-size: 12px; color: var(--muted); font-weight: 600; }
+    .field input, .field select, .field textarea { color: var(--ink); font-weight: 450; font-size: 14px; }
+    .check { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+    .audit { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); margin-bottom: 10px; }
+    .audit h3, .audit textarea { margin-bottom: 10px; }
+    .inline { flex-wrap: wrap; }
+    .audit-out { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .probability { display: grid; grid-template-columns: 14ch minmax(60px, 220px) 4ch; align-items: center; gap: 9px; margin-top: 8px; font: 11px var(--mono); }
+    .probability .meter { width: 100%; }
+    .id-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px; color: var(--muted); font: 11px var(--mono); }
+    #advancedDetails { scroll-margin-top: 76px; }
+    .status { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+    .status:not(:empty) { margin-block: 8px; }
+    .status.error { color: var(--error); }
+    #queryStatus:not(:empty), #exportStatus:not(:empty) { margin: 0; padding: 7px 22px; }
+    .kpis, .capabilities { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-block: 16px; }
+    .kpi, .capability { padding: 16px 18px; }
+    .metric-label { justify-content: space-between; color: var(--muted); font-weight: 600; font-size: 12px; }
+    .metric-label .icon { color: var(--accent); width: 16px; height: 16px; }
+    .k-value { display: block; font: 550 27px/1.15 var(--mono); letter-spacing: -.06em; margin: 8px 0 5px; overflow-wrap: anywhere; }
+    #verdictValue { font-size: clamp(17px, 1.58vw, 23px); letter-spacing: -.055em; }
+    .k-note { color: var(--faint); font: 11px/1.5 var(--mono); }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .bad { color: var(--error); }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.64fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 11px; padding: 19px 20px 15px; }
+    .head-title > .icon { width: 19px; height: 19px; color: var(--accent); }
+    .index-status { font: 10px var(--mono); color: var(--faint); white-space: nowrap; }
+    .index-status[data-online="true"]::before { content: ""; display: inline-block; width: 6px; height: 6px; background: var(--ok); border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+    .views { display: flex; padding: 0 20px 14px; border-bottom: 1px solid var(--line); }
+    .views .segment { flex-wrap: wrap; border-radius: 9px; }
+    .views button { padding: 5px 9px; font-size: 12px; border-radius: 6px; }
+    .counter { font: 10px var(--mono); padding: 1px 4px; background: var(--well); border-radius: 4px; }
+    .view-body { padding: 14px 18px 18px; }
+    .claim-list, .trial-list { display: grid; gap: 10px; }
+    .selectable, .trial-card { position: relative; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--glass); overflow-wrap: anywhere; }
+    .selectable[data-selected="true"], tr[data-selected="true"] {
+      border-color: var(--soft-edge); background: linear-gradient(105deg in oklab, var(--wash), var(--glass-top));
       box-shadow: inset 3px 0 0 var(--accent);
     }
-
-    .paper-row-btn {
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: var(--text);
-      text-align: start;
-      font-family: var(--font-sans);
-      font-size: 0.84rem;
-      font-weight: 600;
-      line-height: 1.35;
-      cursor: pointer;
+    .claim-lead, .claim-foot, .plate-meta, .readout-line { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+    .claim-lead, .readout-line { justify-content: space-between; }
+    .claim-id { font: 10px var(--mono); letter-spacing: .08em; color: var(--faint); }
+    .claim-text { display: block; text-align: left; color: var(--ink); font-size: 15px; line-height: 1.54; font-weight: 510; margin: 9px 0 12px; }
+    .claim-text[data-pmid]::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+    .claim-foot .citation { position: relative; z-index: 1; }
+    .badge { display: inline-flex; gap: 5px; font: 600 10px/1.4 var(--mono); padding: 3px 7px; border-radius: 5px; background: var(--well); }
+    .badge.ok { background: var(--ok-wash); }
+    .badge.warn { background: var(--warn-wash); }
+    .badge.bad { background: var(--error-wash); }
+    .badge svg, .citation svg { width: 13px; height: 13px; }
+    .citation { display: inline-flex; font: 10px var(--mono); padding: 4px 7px; border-radius: 5px; }
+    .confidence { display: inline-flex; align-items: center; gap: 6px; font: 10px var(--mono); color: var(--muted); }
+    .meter, .ci-track { position: relative; display: block; height: 5px; border-radius: 6px; background: var(--line); }
+    .meter { width: 53px; }
+    .meter > i, .ci-track > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+    .jump-dossier { display: none; }
+    .inspector { position: sticky; top: 76px; scroll-margin-top: 76px; }
+    .inspector .card-head { padding-bottom: 13px; }
+    .inspector-body { padding: 0 18px 18px; overflow-wrap: anywhere; }
+    .plate { color: var(--plate-ink); border: 1px solid var(--plate-edge); border-top: 3px solid #6c89cd; border-radius: 10px; padding: 15px;
+      background: linear-gradient(135deg in oklab, var(--plate) 53%, #eaf0fc); box-shadow: 0 3px 9px -6px var(--cut-shadow); }
+    .plate h3 { color: #1d2846; font-size: 18px; line-height: 1.38; font-weight: 630; margin-block: 8px; letter-spacing: -.025em; }
+    .plate .journal { color: #384c7d; font: 600 10px/1.6 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+    .plate .authors { font-size: 12px; }
+    .plate-meta { border-top: 1px solid var(--plate-edge); margin-top: 11px; padding-top: 9px; gap: 4px 11px; font: 10px/1.5 var(--mono); }
+    .plate a { display: inline-block; color: #2b4ca8; font-size: 12px; font-weight: 650; }
+    .plate .inline { margin-top: 9px; }
+    .confidence-box { padding: 12px 0; font-size: 12px; color: var(--muted); }
+    .ci-track { height: 6px; margin-top: 7px; }
+    .ci-track > i { background: linear-gradient(90deg in oklab, var(--iris), var(--accent)); }
+    .paper-text { max-height: min(44vh, 560px); min-height: 80px; overflow: auto; scrollbar-width: thin; border-block: 1px solid var(--line); padding-block: 12px; margin-block: 11px; }
+    .paper-text h3 { font-size: 14px; margin-bottom: 6px; }
+    .paper-text p, .passage-text { font-size: 13px; line-height: 1.65; white-space: pre-line; }
+    .paper-text details { margin-top: 6px; }
+    mark { color: inherit; background: var(--mark-bg); border-radius: 3px; padding-inline: 1px; }
+    .callout { padding: 11px 13px; background: var(--warn-wash); border-radius: 8px; margin-bottom: 10px; overflow-wrap: anywhere; }
+    .ranked { margin-top: 13px; border-top: 1px solid var(--line); padding-top: 5px; }
+    .ranked li { padding: 7px 0; }
+    .ranked ol { padding-left: 22px; }
+    .ranked button, .paper-btn { color: var(--accent); font-weight: 600; text-align: left; }
+    .subline { color: var(--muted); display: block; font-size: 12px; margin-top: 3px; }
+    .paper-toolbar { display: flex; gap: 8px; margin-bottom: 9px; }
+    .paper-toolbar input { flex: 1; }
+    .paper-toolbar input, .paper-toolbar select { font-size: 12px; }
+    .paper-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+    .credit { text-align: right; margin: 20px 3px 0; color: var(--faint); font-size: 11px; }
+    .credit a { color: inherit; }
+    .table-scroll { max-width: 100%; overflow: auto; }
+    .pilot-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 9px 5px; }
+    th { font: 600 10px/1.5 var(--mono); color: var(--muted); }
+    td { overflow-wrap: anywhere; }
+    .pilot-table tr[data-pmid] { cursor: pointer; }
+    .pilot-table td:first-child, .pilot-table td:last-child { white-space: nowrap; overflow-wrap: normal; }
+    .pilot-table .paper-btn { min-width: 8ch; white-space: nowrap; }
+    .trial-card h3 { margin-block: 8px; }
+    .trial-card p { font-size: 13px; color: var(--muted); margin: 5px 0; }
+    .trial-card a { font-size: 12px; font-weight: 600; }
+    .work-grid, .benchmark-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+    .panel-pad { padding: clamp(17px, 2vw, 28px); min-width: 0; }
+    .panel-pad h2 { margin-bottom: 17px; }
+    .panel-pad hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+    .panel-pad .inline { margin-top: 11px; }
+    .bench-hero { overflow: hidden; min-height: 125px; margin-bottom: 16px; }
+    .bench-hero h1 { font-size: clamp(30px, 3vw, 44px); }
+    .capability { display: flex; gap: 10px; align-items: center; font-weight: 600; font-size: 14px; }
+    .tile-icon { display: inline-grid; place-items: center; color: var(--accent); border: 1px solid var(--soft-edge); background: var(--wash); width: 34px; height: 34px; border-radius: 9px; flex: none; }
+    .bench-switch { flex-wrap: wrap; border-radius: 8px; }
+    .bench-switch button { padding: 5px 8px; font-size: 11px; border-radius: 5px; }
+    .plot { width: 100%; display: block; overflow: visible; margin-block: 15px 5px; }
+    .plot text { fill: var(--muted); font: 10px var(--mono); }
+    .plot .chart-grid { stroke: var(--line); stroke-dasharray: 3 4; }
+    .plot .hit { fill: transparent; stroke: transparent; }
+    .bench-point { cursor: pointer; outline: none; }
+    .bench-point .data-mark { fill: var(--peer); }
+    .bench-point[aria-pressed="true"] .data-mark { fill: var(--accent); }
+    .bench-point[aria-pressed="true"] .hit { fill: var(--wash); }
+    .bench-point:focus-visible .hit { stroke: var(--accent); stroke-width: 2px; }
+    .bench-readout, .stat-line { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font: 12px var(--mono); color: var(--muted); }
+    .bench-readout { border-top: 1px solid var(--line); padding-top: 12px; min-height: 32px; }
+    .bench-readout strong { margin-left: auto; color: var(--accent); }
+    .stat-line { font-size: 11px; margin-bottom: 10px; }
+    .diagnostics { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font: 12px/1.45 var(--mono); padding: 13px 0; margin: 12px 0 0; border-top: 1px solid var(--line); }
+    .diagnostics dt { color: var(--muted); }
+    .diagnostics dd { margin: 0; overflow-wrap: anywhere; }
+    dialog.glass { color: var(--ink); background-color: var(--glass-deep); padding: 0; width: min(440px, calc(100% - 28px)); max-height: 90vh; overflow: auto; }
+    dialog::backdrop { background: rgb(7 11 24 / .48); backdrop-filter: blur(5px); }
+    dialog .fields { padding: 0 20px 18px; }
+    dialog .card-head { margin-bottom: 4px; }
+    .close { padding: 6px; min-height: 30px; }
+    @media (max-width: 1050px) {
+      .nav-inner { padding-inline: 16px; gap: 6px; }
+      .tabs button { padding-inline: 8px; }
+      .query-option { padding-inline: 8px; }
+      .kpi { padding: 14px; }
+      .workspace { gap: 12px; }
+      .views { padding-inline: 12px; }
+      .views button { padding-inline: 6px; }
+      .view-body, .inspector-body { padding-inline: 12px; }
     }
-
-    .paper-row-btn:hover {
-      color: var(--accent);
+    @media (min-width: 781px) and (max-width: 960px) {
+      .tabs .icon, .settings-label { display: none; }
+      .nav-tools .btn { padding-inline: 8px; }
+      .edition { font-size: 9px; }
     }
-
-    .paper-row-authors {
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin-block-start: 0.15rem;
+    @media (max-width: 780px) {
+      .nav-inner { grid-template-columns: 1fr auto; height: auto; padding-block: 7px; row-gap: 6px; }
+      .tabs { grid-column: 1/-1; grid-row: 2; justify-self: center; }
+      .brand { font-size: 20px; }
+      .brand svg { width: 25px; height: 28px; }
+      .workspace, .work-grid, .benchmark-grid { grid-template-columns: minmax(0, 1fr); }
+      .inspector { position: static; scroll-margin-top: 107px; }
+      .jump-dossier { display: inline-flex; font-size: 12px; }
+      main { padding-top: 15px; }
+      .kpis, .capabilities { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-block: 12px; }
+      .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .query-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+      .query-box { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); grid-area: 1/1/2/-1; background: none; border: 0; box-shadow: none; row-gap: 9px; }
+      .query-box > .icon { grid-area: 1/1; z-index: 1; }
+      .query-box input { grid-area: 1/1/2/-1; width: 100%; border: 1px solid var(--soft-edge); background: var(--glass-top); padding-left: 42px; }
+      .query-box:focus-within { outline: none; }
+      .query-option { grid-row: 2; grid-column: 1/3; justify-self: start; padding: 0 7px; }
+      .query-option:last-child { grid-column: 3; justify-self: start; }
+      .query-row > .primary { grid-area: 1/2; z-index: 1; align-self: start; height: 36px; margin: 5px; }
+      .query-box input { padding-right: 101px; }
+      .hero .facet-art { width: 62%; height: 83px; opacity: .72; }
+      .paper-text { max-height: 58vh; }
+      #advancedDetails { scroll-margin-top: 105px; }
     }
-
-    .brief-badges {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.35rem;
+    @media (max-width: 540px) {
+      .nav-inner, main { padding-inline: 11px; }
+      .nav-tools { gap: 5px; }
+      .settings-label, .tabs .icon { display: none; }
+      .nav-tools .btn { padding: 6px; min-height: 29px; }
+      .tabs { width: 100%; }
+      .tabs button { flex: 1; padding: 7px 2px; font-size: 12px; }
+      .hero-label { font-size: 9px; }
+      .console .hero { padding: 18px 13px 10px; }
+      .console-foot { padding: 8px 13px; grid-template-columns: 1fr; gap: 4px; }
+      .console-foot .actions { justify-content: flex-start; }
+      .console-foot summary { font-size: 12px; }
+      .query-row { margin-top: 14px; }
+      .chips { scrollbar-width: none; }
+      .k-value { font-size: 24px; }
+      .metric-label { font-size: 11px; }
+      .kpi { padding: 11px; }
+      .k-note { font-size: 10px; }
+      .card-head { padding-inline: 13px; }
+      .views { padding: 0 8px 10px; }
+      .views .segment { width: 100%; flex-wrap: nowrap; }
+      .views .segment button { flex: 1; padding: 6px 1px; font-size: 11px; gap: 3px; }
+      .selectable { padding: 11px; }
+      .claim-text { font-size: 14px; }
+      .controls { gap: 9px; }
+      .pilot-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+      .pilot-table, .pilot-table tbody { display: block; }
+      .pilot-table tr { display: flex; flex-wrap: wrap; gap: 3px 10px; border-bottom: 1px solid var(--line); padding: 9px; }
+      .pilot-table td { padding: 0; border: 0; font-size: 11px; }
+      .pilot-table td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
+      .pilot-table td.paper-title { width: 100%; order: -1; font-size: 14px; }
+      .plot text { font-size: 11px; }
     }
-
-    /* Compact Claim Checker */
-    .cross-examiner {
-      border: 1px solid var(--border-strong);
-      border-radius: 0.35rem;
-      background: var(--surface-alt);
-      padding: 0.9rem 1rem;
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
     }
-
-    .cross-examiner h3 {
-      font-size: 1.06rem;
-      margin-block-end: 0.4rem;
-    }
-
-    textarea.claim-input {
-      inline-size: 100%;
-      min-block-size: 4.5rem;
-      padding: 0.55rem 0.75rem;
-      border-radius: 0.3rem;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      font-family: var(--font-serif);
-      font-size: 0.98rem;
-      line-height: 1.48;
-      resize: vertical;
-    }
-
-    .cross-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.6rem;
-      margin-block-start: 0.55rem;
-    }
-
-    .cross-target-note {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      color: var(--muted);
-    }
-
-    .audit-result {
-      margin-block-start: 0.8rem;
-      padding: 0.8rem;
-      border-radius: 0.3rem;
-      border: 1px solid var(--border);
-      background: var(--surface);
-    }
-
-    .nli-meters {
-      display: grid;
-      grid-template-columns: auto 1fr auto;
-      gap: 0.35rem 0.6rem;
-      align-items: center;
-      margin-block: 0.55rem;
-      font-family: var(--font-mono);
-      font-size: 0.76rem;
-    }
-
-    progress {
-      inline-size: 100%;
-      block-size: 0.5rem;
-    }
-
-    .token-chip {
-      display: inline-block;
-      padding: 0.12rem 0.4rem;
-      margin: 0.15rem 0.2rem 0 0;
-      border-radius: 0.2rem;
-      font-size: 0.73rem;
-      font-family: var(--font-mono);
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-    }
-
-    .token-chip.missing {
-      border-color: var(--bad);
-      color: var(--bad);
-    }
-
-    .token-chip.matched {
-      border-color: var(--ok);
-      color: var(--ok);
-    }
-
-    /* Right Column: Source Paper */
-    .offprint-card {
-      border: 1px solid var(--border);
-      border-radius: 0.3rem;
-      background: var(--bg);
-      padding: 1rem;
-    }
-
-    .offprint-topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      margin-block-end: 0.55rem;
-    }
-
-    .offprint-venue {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: var(--accent);
-    }
-
-    .offprint-links {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .pubmed-ext-link {
-      font-family: var(--font-mono);
-      font-size: 0.76rem;
-      font-weight: 600;
-      color: var(--accent);
-      text-decoration: none;
-    }
-    .pubmed-ext-link:hover {
-      text-decoration: underline;
-    }
-
-    .offprint-title {
-      font-family: var(--font-serif);
-      font-size: 1.24rem;
-      font-weight: 600;
-      line-height: 1.28;
-      margin: 0 0 0.45rem;
-      text-wrap: balance;
-    }
-
-    .offprint-authors {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-block-end: 0.8rem;
-    }
-
-    .offprint-abstract {
-      font-family: var(--font-serif);
-      font-size: 0.99rem;
-      line-height: 1.65;
-      max-inline-size: 65ch;
-      text-wrap: pretty;
-    }
-
-    .offprint-abstract mark {
-      background: var(--mark-bg);
-      color: var(--mark-text);
-      padding: 0.04rem 0.16rem;
-      border-radius: 0.15rem;
-    }
-
-    /* Collapsible Diagnostics Drawers */
-    details.drawer-panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 0.35rem;
-      margin-block-end: 0.85rem;
-    }
-
-    details.drawer-panel summary {
-      min-block-size: 2.75rem;
-      padding: 0.65rem 1.05rem;
-      font-family: var(--font-serif);
-      font-size: 1.05rem;
-      font-weight: 600;
-      cursor: pointer;
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-    }
-
-    details.drawer-panel summary::-webkit-details-marker {
-      display: none;
-    }
-
-    details.drawer-panel summary::after {
-      content: "+ Expand";
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: var(--accent);
-    }
-
-    details.drawer-panel[open] summary::after {
-      content: "− Collapse";
-    }
-
-    .drawer-body {
-      padding: 0 1.05rem 1.05rem;
-      border-block-start: 1px solid var(--border);
-    }
-
-    .drawer-body h3 {
-      font-size: 1rem;
-      margin: 0.85rem 0 0.55rem;
-    }
-
-    .table-wrapper {
-      overflow: auto;
-      max-inline-size: 100%;
-      max-block-size: 26rem;
-      container-type: inline-size;
-      border: 1px solid var(--border);
-      border-radius: 0.3rem;
-    }
-
-    table {
-      inline-size: 100%;
-      border-collapse: separate;
-      border-spacing: 0;
-      font-size: 0.84rem;
-    }
-
-    table caption {
-      text-align: start;
-      font-family: var(--font-mono);
-      font-weight: 600;
-      font-size: 0.76rem;
-      padding: 0.55rem 0.7rem;
-      color: var(--muted);
-      background: var(--surface);
-    }
-
-    thead th {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 2;
-      background: var(--surface-alt);
-      text-align: start;
-      padding: 0.55rem 0.7rem;
-      border-block-end: 1px solid var(--border-strong);
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      text-wrap: balance;
-    }
-
-    tbody th, tbody td {
-      padding: 0.55rem 0.7rem;
-      border-block-end: 1px solid var(--border);
-      vertical-align: top;
-    }
-
-    tbody th {
-      position: sticky;
-      inset-inline-start: 0;
-      z-index: 1;
-      background: var(--surface);
-      text-align: start;
-      font-weight: 600;
-    }
-
-    @container (width < 640px) {
-      table.rank-table,
-      table.rank-table thead,
-      table.rank-table tbody,
-      table.rank-table tr,
-      table.rank-table th,
-      table.rank-table td,
-      table.ablation-table,
-      table.ablation-table thead,
-      table.ablation-table tbody,
-      table.ablation-table tr,
-      table.ablation-table th,
-      table.ablation-table td {
-        display: block;
-      }
-
-      table.rank-table thead,
-      table.ablation-table thead {
-        display: none;
-      }
-
-      table.rank-table tr,
-      table.ablation-table tr {
-        margin: 0.6rem;
-        border: 1px solid var(--border);
-        border-radius: 0.3rem;
-      }
-
-      table.rank-table tbody th,
-      table.ablation-table tbody th {
-        position: sticky;
-        inset-block-start: 0;
-        background: var(--surface-alt);
-      }
-
-      table.rank-table td:nth-child(2)::before { content: "BM25 Rank: "; font-weight: 600; }
-      table.rank-table td:nth-child(3)::before { content: "Dense Rank: "; font-weight: 600; }
-      table.rank-table td:nth-child(4)::before { content: "RRF Score: "; font-weight: 600; }
-      table.rank-table td:nth-child(5)::before { content: "Rerank: "; font-weight: 600; }
-      table.rank-table td:nth-child(6)::before { content: "MaxSim: "; font-weight: 600; }
-
-      table.ablation-table td:nth-child(2)::before { content: "Recall@5: "; font-weight: 600; }
-      table.ablation-table td:nth-child(3)::before { content: "MRR@10: "; font-weight: 600; }
-      table.ablation-table td:nth-child(4)::before { content: "nDCG@10: "; font-weight: 600; }
-      table.ablation-table td:nth-child(5)::before { content: "Cit. Precision: "; font-weight: 600; }
-      table.ablation-table td:nth-child(6)::before { content: "Hallucination: "; font-weight: 600; }
-      table.ablation-table td:nth-child(7)::before { content: "Abstention F1: "; font-weight: 600; }
-      table.ablation-table td:nth-child(8)::before { content: "Latency: "; font-weight: 600; }
-    }
-
-    .ablation-cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-      gap: 0.65rem;
-      margin-block-end: 0.9rem;
-    }
-
-    .metric-card {
-      border: 1px solid var(--border);
-      border-radius: 0.3rem;
-      padding: 0.7rem 0.85rem;
-      background: var(--surface-alt);
-    }
-
-    .metric-card .metric-mode {
-      font-family: var(--font-serif);
-      font-weight: 600;
-      font-size: 0.94rem;
-    }
-
-    .metric-card .metric-val {
-      font-family: var(--font-mono);
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--accent);
-      margin-block: 0.2rem;
-    }
-
-    .metric-card .metric-sub {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      color: var(--muted);
-      line-height: 1.4;
-    }
-
-    .visually-hidden:where(:not(:focus-within, :active)) {
-      position: absolute !important;
-      clip-path: inset(50%) !important;
-      overflow: hidden !important;
-      width: 1px !important;
-      height: 1px !important;
-      margin: -1px !important;
-      padding: 0 !important;
-      border: 0 !important;
-      white-space: nowrap !important;
-    }
-
-    footer.colophon {
-      margin-block-start: 1.75rem;
-      padding-block-start: 0.85rem;
-      border-block-start: 1px solid var(--border);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 0.5rem;
-      color: var(--muted);
-      font-size: 0.82rem;
-    }
-    footer.colophon a {
-      color: var(--muted);
-      text-decoration: none;
-    }
-    footer.colophon a:hover {
-      color: var(--accent);
-      text-decoration: underline;
+    @media (forced-colors: active) {
+      .glass, .plate, .segment, .selectable, .chip, .btn { border-color: ButtonBorder; }
+      .segment button[aria-selected="true"]::after { border-color: Highlight; }
+      [aria-pressed="true"], [data-selected="true"] { outline: 1px solid Highlight; }
+      .facet-art { display: none; }
+      .plot .data-mark, .bench-point[aria-pressed="true"] .data-mark { fill: ButtonText; }
+      .plot text { fill: CanvasText; }
+      .bench-point:focus-visible .hit, .bench-point[aria-pressed="true"] .hit { stroke: Highlight; }
     }
   </style>
 </head>
 <body>
-  <a href="#main-workspace" class="skip-link">Skip to workspace</a>
-
-  <div class="page-shell">
-    <header class="masthead">
-      <div class="masthead-bar">
-        <div class="brand-block">
-          <h1>SciRAG</h1>
-          <p class="brand-sub">PubMed, Europe PMC, and ClinicalTrials.gov retrieval with NLI claim verification.</p>
+  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5.5 5.5"/></symbol>
+      <symbol id="i-studio" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18m-8 0v12"/></symbol>
+      <symbol id="i-stack" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 16v-5m5 5V6m5 10V9"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="m10 3-.8 2.4-2 .9-2.4-.5L3 9l1.7 1.9v2.2L3 15l1.8 3.2 2.4-.5 2 .9.8 2.4h4l.8-2.4 2-.9 2.4.5L21 15l-1.7-1.9v-2.2L21 9l-1.8-3.2-2.4.5-2-.9L14 3Z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h7m5 0h4M4 17h3m5 0h8"/><circle cx="13.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5Z"/><path d="m8.5 11.5 2.5 2.5 4.5-5"/></symbol>
+      <symbol id="i-signal" viewBox="0 0 24 24"><path d="M2 13h5l3-8 4 14 3-7h5"/></symbol>
+      <symbol id="i-trial" viewBox="0 0 24 24"><path d="M8 3h8m-6 0v6l-6 10a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2L14 9V3M7 15h10"/><path d="M10 18h1"/></symbol>
+      <symbol id="i-paper" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5Zm9 0v6h5M8 13h8m-8 4h6"/></symbol>
+      <symbol id="i-verify" viewBox="0 0 24 24"><path d="M8 4H5v17h14V4h-3"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="m8 13 3 3 5-6"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+      <symbol id="i-cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 14 4-4m-6 3-2 2a3.5 3.5 0 0 0 5 5l4-4m1-5 2-2a3.5 3.5 0 0 0-5-5l-4 4"/></symbol>
+      <symbol id="brand-prism" viewBox="0 0 36 40">
+        <path fill="#526fc2" d="M17 1 32 9l2 16-14 14L3 29 1 13Z"/>
+        <path fill="#c0d9ff" d="m17 1 3 13L1 13Z"/>
+        <path fill="#8dabed" d="m17 1 15 8-12 5Z"/>
+        <path fill="#527ad1" d="m1 13 19 1-9 10Z"/>
+        <path fill="#304995" d="m1 13 10 11-8 5Z"/>
+        <path fill="#819fe7" d="m20 14 12-5 2 16Z"/>
+        <path fill="#4163b3" d="m20 14 14 11-14 14Z"/>
+        <path fill="#a4c5ff" d="m11 24 9-10v25Z"/>
+        <path fill="#5877cc" d="m3 29 8-5 9 15Z"/>
+        <path fill="none" stroke="#e5efff" opacity=".55" stroke-width=".65" d="M1 13l19 1 12-5m-12 5v25m-9-15 9-10-3-13"/>
+      </symbol>
+      <pattern id="dot-grid" width="11" height="11" patternUnits="userSpaceOnUse">
+        <circle cx="1" cy="1" r=".8" fill="currentColor" opacity=".35"/>
+      </pattern>
+      <linearGradient id="grid-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".46" stop-color="white"/></linearGradient>
+      <mask id="grid-mask"><rect width="520" height="136" fill="url(#grid-fade)"/></mask>
+      <linearGradient id="sapphire" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#c9e8ff"/><stop offset=".56" stop-color="#8eaff3"/><stop offset="1" stop-color="#7483d9"/></linearGradient>
+      <symbol id="facet-drawing" viewBox="0 0 520 136">
+        <rect width="520" height="136" fill="url(#dot-grid)" mask="url(#grid-mask)"/>
+        <g fill="none" stroke="currentColor" stroke-width=".8" opacity=".38">
+          <path d="m102 109 95-53 72 36 112-64 96 47M173 134l93-52M291 135l127-74 94 39M266 11l98 49 99-58" stroke-dasharray="3 4"/>
+          <path d="M165 38h40l38 18m167-22 30-15h44m-74 82 22 13h57"/>
+          <path d="M150 87h9m-4.5-4.5v9m318-46h9m-4.5-4.5v9m-238 68h9m-4.5-4.5v9"/>
+          <ellipse cx="337" cy="91" rx="85" ry="18" stroke-dasharray="2 5"/>
+        </g>
+        <g stroke="#6d8cce" stroke-width=".9" stroke-linejoin="round">
+          <path d="m238 56 75-49 67 8 41 44-78 53-70-14Z" fill="url(#sapphire)" fill-opacity=".54"/>
+          <path d="m238 56 75-49-20 43Z" fill="#c6e4ff" fill-opacity=".8"/>
+          <path d="m313 7 67 8-30 29-57 6Z" fill="#bad4fa" fill-opacity=".6"/>
+          <path d="m380 15 41 44-71-15Z" fill="#95b2e8" fill-opacity=".68"/>
+          <path d="m238 56 55-6-20 48Z" fill="#7d9fdc" fill-opacity=".55"/>
+          <path d="m293 50 57-6-7 68-70-14Z" fill="url(#sapphire)" fill-opacity=".7"/>
+          <path d="m350 44 71 15-78 53Z" fill="#708dd6" fill-opacity=".64"/>
+          <path d="m238 56 55-6 57-6 71 15m-78 53 7-68" stroke="#edf6ff" fill="none"/>
+        </g>
+        <g fill="none" stroke="currentColor" stroke-width=".85" opacity=".45">
+          <path d="m238 63 35 42 70 14 78-53m-183 4 35 42 70 14 78-53" />
+          <path d="M238 56v14m35 28v14m70 0v14m78-67v14" stroke-dasharray="2 2"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+  <a class="skip sr-only" href="#workspace">Skip to workspace</a>
+  <header class="topbar">
+    <div class="nav-inner">
+      <div class="brand"><svg aria-hidden="true"><use href="#brand-prism"></use></svg><h1>SciRAG</h1><span class="edition">Studio 2.0</span></div>
+      <nav class="segment tabs" role="tablist" aria-label="Workspaces" focusgroup="tablist nomemory">
+        <button id="tab-evidence" role="tab" aria-controls="evidence" aria-selected="true" tabindex="0" focusgroupstart><svg class="icon" aria-hidden="true"><use href="#i-studio"></use></svg>Evidence Studio</button>
+        <button id="tab-corpus" role="tab" aria-controls="corpus" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-stack"></use></svg>Corpus &amp; Harvest</button>
+        <button id="tab-benchmarks" role="tab" aria-controls="benchmarks" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg>Benchmarks</button>
+      </nav>
+      <div class="nav-tools">
+        <div class="themes segment" role="group" aria-label="Color scheme">
+          <button data-scheme="system" aria-pressed="true">Auto</button><button data-scheme="light" aria-pressed="false">Light</button><button data-scheme="dark" aria-pressed="false">Dark</button>
         </div>
-
-        <div class="topbar-controls">
-          <label for="source-select" class="visually-hidden">Evidence source</label>
-          <select id="source-select" class="control-select" aria-label="Evidence source">
-            <option value="live" selected>Live PubMed + Trials</option>
-            <option value="local" id="local-source-option">Local Corpus (512)</option>
-          </select>
-
-          <details class="model-popover" id="model-popover">
-            <summary id="model-summary">Model: Extractive · No key</summary>
-            <div class="model-popover-panel">
-              <div class="model-field">
-                <label for="llm-provider-select">Summarizer</label>
-                <select id="llm-provider-select">
-                  <option value="extractive" selected>Extractive · No key</option>
-                  <option value="gemini">Gemini</option>
-                  <option value="openai">OpenAI</option>
-                  <option value="ollama">Ollama local</option>
-                </select>
+        <button class="btn" id="settingsBtn" aria-label="Settings" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg><span class="settings-label">Settings</span></button>
+      </div>
+    </div>
+  </header>
+  <main id="workspace" tabindex="-1">
+    <section id="evidence" role="tabpanel" aria-labelledby="tab-evidence">
+      <section class="console glass" aria-labelledby="studioHeading">
+        <search>
+          <form class="hero" id="queryForm" action="/v1/live-query" method="post">
+            <svg class="facet-art" aria-hidden="true" viewBox="0 0 520 136" preserveAspectRatio="xMaxYMid meet"><use href="#facet-drawing"></use></svg>
+            <p class="eyebrow hero-label">Biomedical retrieval</p>
+            <h1 id="studioHeading">Evidence Studio</h1>
+            <div class="query-row">
+              <div class="query-box">
+                <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                <input type="search" id="query" name="query" aria-label="Biomedical query" placeholder="Drug, gene, trial, or condition" value="FLAURA osimertinib C797S" minlength="2" required spellcheck="false">
+                <label class="query-option"><svg class="icon" aria-hidden="true"><use href="#i-stack"></use></svg><span class="sr-only">Source</span>
+                  <select id="source"><option value="live">Live PubMed + Trials</option><option value="hybrid_live">Hybrid Local + Live</option><option value="local" selected>Local 512-Paper Corpus</option></select>
+                </label>
+                <label class="query-option"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg><span class="sr-only">Retrieval mode</span>
+                  <select id="mode"><option value="hybrid_rerank">Hybrid rerank</option><option value="full">Full pipeline</option><option value="hybrid">Hybrid</option><option value="dense">Dense</option><option value="bm25">BM25</option></select>
+                </label>
               </div>
-              <div class="model-field" id="llm-key-wrap" hidden>
-                <label for="llm-key-input">API Key (session only)</label>
-                <input type="password" id="llm-key-input" autocomplete="off" placeholder="Optional if env var is set">
-              </div>
-              <div class="model-field" id="llm-model-wrap" hidden>
-                <label for="llm-model-input">Model ID</label>
-                <input type="text" id="llm-model-input" autocomplete="off" placeholder="Default model">
-              </div>
-              <p class="model-hint">Keys stay in memory for this tab only and are never saved.</p>
+              <button class="primary" type="submit">Search <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></button>
             </div>
-          </details>
-
-          <div class="theme-segmented" role="group" aria-label="Theme appearance">
-            <button type="button" data-theme-choice="light" aria-pressed="false">Paper</button>
-            <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
-            <button type="button" data-theme-choice="auto" aria-pressed="true" id="theme-auto-btn">Auto</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="status-strip">
-        <span class="meta-pill" id="corpus-pill">Loading corpus&hellip;</span>
-        <span class="meta-pill" id="backend-pill">NLI: checking&hellip;</span>
-      </div>
-    </header>
-
-    <main id="main-workspace" tabindex="-1">
-      <section class="inquiry-band" aria-label="Search biomedical literature">
-        <div class="search-sheet">
-          <search>
-            <form id="query-form" action="/v1/live-query" method="POST" class="query-form-stack">
-              <div class="search-row">
-                <label class="visually-hidden" for="query-input">Search biomedical query</label>
-                <input
-                  type="search"
-                  id="query-input"
-                  name="query"
-                  required
-                  minlength="2"
-                  autocorrect="off"
-                  autocapitalize="none"
-                  spellcheck="false"
-                  enterkeyhint="search"
-                  placeholder="Search any drug, target, trial, or condition..."
-                  value=""
-                >
-                <label class="visually-hidden" for="depth-select">PubMed fetch depth</label>
-                <select id="depth-select" class="depth-select" aria-label="PubMed fetch depth">
-                  <option value="25" selected>25 papers (Fast)</option>
-                  <option value="100">100 papers</option>
-                  <option value="250">250 papers</option>
-                  <option value="1000">All matching (up to 1,000)</option>
-                </select>
-                <button type="submit" class="btn-primary" id="submit-btn">Search</button>
-              </div>
-
-              <div class="try-row" aria-label="Example queries">
-                <span class="try-label">Try:</span>
-                <button type="button" class="try-chip" data-query="Mavacamten obstructive HCM">Mavacamten obstructive HCM</button>
-                <button type="button" class="try-chip" data-query="Semaglutide HFpEF">Semaglutide HFpEF</button>
-                <button type="button" class="try-chip" data-query="FLAURA osimertinib C797S">FLAURA osimertinib C797S</button>
-                <button type="button" class="try-chip" data-query="PCSK9 base editing">PCSK9 base editing</button>
-                <button type="button" class="try-chip" data-query="XZ-9901">XZ-9901</button>
-              </div>
-
-              <div class="controls-bar">
-                <fieldset class="mode-group">
-                  <legend>Retrieval</legend>
-                  <span class="radio-item">
-                    <input type="radio" id="mode-hybrid-rerank" name="mode" value="hybrid_rerank" checked>
-                    <label for="mode-hybrid-rerank">Hybrid Rerank</label>
-                  </span>
-                  <span class="radio-item">
-                    <input type="radio" id="mode-hybrid" name="mode" value="hybrid">
-                    <label for="mode-hybrid">Hybrid RRF</label>
-                  </span>
-                  <span class="radio-item">
-                    <input type="radio" id="mode-dense" name="mode" value="dense">
-                    <label for="mode-dense">Dense</label>
-                  </span>
-                  <span class="radio-item">
-                    <input type="radio" id="mode-bm25" name="mode" value="bm25">
-                    <label for="mode-bm25">BM25</label>
-                  </span>
-                </fieldset>
-
-                <div class="checkbox-item">
-                  <input type="checkbox" id="gate-toggle" name="enable_gate" checked>
-                  <label for="gate-toggle">Abstention gate</label>
-                </div>
-              </div>
+            <div class="chips" role="group" aria-label="Starter queries">
+              <button type="button" class="chip" data-query="Mavacamten obstructive HCM" aria-pressed="false">Mavacamten obstructive HCM</button>
+              <button type="button" class="chip" data-query="FLAURA osimertinib C797S" aria-pressed="true">FLAURA osimertinib C797S</button>
+              <button type="button" class="chip" data-query="EFG1" aria-pressed="false">EFG1</button>
+              <button type="button" class="chip" data-query="PCSK9 base editing" aria-pressed="false">PCSK9 base editing</button>
+              <button type="button" class="chip" data-query="XZ-9901" aria-pressed="false">XZ-9901</button>
+            </div>
+          </form>
+        </search>
+        <div class="console-foot">
+          <details id="advancedDetails">
+            <summary>Query Controls &amp; Single-Claim NLI Verifier</summary>
+            <div class="controls">
+              <label class="field">Top-K Passages<select id="topK"><option>5</option><option>10</option><option>20</option></select></label>
+              <label class="field">PubMed Fetch Depth<select id="depth-select"><option>25</option><option>100</option><option>250</option><option>500</option><option>1000</option></select></label>
+              <label class="check"><input id="gate" type="checkbox" checked>Abstention Gate</label>
+              <label class="check"><input id="includeTrials" type="checkbox">Include ClinicalTrials.gov</label>
+            </div>
+            <form class="audit" id="auditForm" aria-label="Check a claim">
+              <h3>Single-Claim NLI Audit</h3>
+              <label class="field">Claim<textarea id="claimText" rows="2" required minlength="2">EGFR T790M is the most frequent acquired resistance mechanism (55%) to first-line osimertinib in the FLAURA trial.</textarea></label>
+              <div class="inline"><input id="targetPmid" aria-label="Target PMID" placeholder="Target PMID (optional)"><button class="primary" id="auditBtn">Audit Claim</button></div>
+              <div id="auditResult" aria-live="polite"></div>
             </form>
-          </search>
+          </details>
+          <div class="actions">
+            <button id="copyBib" class="btn" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>Copy BibTeX</button>
+            <button id="copyMd" class="btn" disabled><svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg>Copy Markdown</button>
+            <button id="harvestAll" class="btn" hidden>Harvest All PubMed</button>
+          </div>
         </div>
+        <p class="status" id="queryStatus" role="status">Searching the local corpus…</p>
+        <p class="sr-only" id="resultAnnouncement" role="status"></p>
+        <p class="status" id="exportStatus" role="status"></p>
       </section>
-
-      <div id="live-status" role="status" aria-live="polite" class="visually-hidden"></div>
-
-      <div class="workspace-grid">
-        <!-- Left Column: Summary, Claims, Trials & Claim Checker -->
-        <section class="editorial-sheet" aria-labelledby="brief-heading">
-          <div class="sheet-header">
-            <div>
-              <h2 id="brief-heading">Summary &amp; verified claims</h2>
-              <span class="sheet-meta" id="brief-metrics">Ready</span>
-            </div>
-            <div class="sheet-actions">
-              <button type="button" class="btn-secondary" id="fetch-all-btn" hidden>Fetch all</button>
-              <button type="button" class="btn-secondary" id="harvest-btn" hidden>Save to local corpus</button>
-              <button type="button" class="btn-secondary" id="copy-bibtex-btn" disabled>Copy BibTeX</button>
-              <button type="button" class="btn-secondary" id="copy-md-btn" disabled>Copy Markdown</button>
+      <div class="kpis" aria-label="Query metrics">
+        <article class="kpi glass"><h2 class="metric-label"><span>Grounding Verdict</span><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></h2><strong class="k-value" id="verdictValue">…</strong><p class="k-note" id="verdictNote"></p></article>
+        <article class="kpi glass"><h2 class="metric-label"><span>Literature Pool</span><svg class="icon" aria-hidden="true"><use href="#i-stack"></use></svg></h2><strong class="k-value" id="poolValue">…</strong><p class="k-note" id="poolNote"></p></article>
+        <article class="kpi glass"><h2 class="metric-label"><span>Top Rerank &amp; Latency</span><svg class="icon" aria-hidden="true"><use href="#i-signal"></use></svg></h2><strong class="k-value" id="rankValue">…</strong><p class="k-note" id="rankNote"></p></article>
+        <article class="kpi glass"><h2 class="metric-label"><span>Linked Trials &amp; Mode</span><svg class="icon" aria-hidden="true"><use href="#i-trial"></use></svg></h2><strong class="k-value" id="trialsValue">…</strong><p class="k-note" id="trialsNote"></p></article>
+      </div>
+      <div class="workspace">
+        <section class="glass" aria-labelledby="reviewHeading">
+          <div class="card-head"><div class="head-title"><svg class="icon" aria-hidden="true"><use href="#i-verify"></use></svg><h2 id="reviewHeading">Evidence review</h2></div><span class="index-status" id="indexStatus"></span><a class="jump-dossier link-btn" href="#paperInspector">Paper dossier ↓</a></div>
+          <div class="views">
+            <div class="segment" role="tablist" aria-label="Evidence views" focusgroup="tablist nomemory">
+              <button role="tab" id="view-claims" aria-controls="claimsPanel" aria-selected="true" tabindex="0" focusgroupstart>Verified Claims <span class="counter" id="claimsCount">0</span></button>
+              <button role="tab" id="view-papers" aria-controls="papersPanel" aria-selected="false" tabindex="-1">Retrieved Papers <span class="counter" id="papersCount">0</span></button>
+              <button role="tab" id="view-trials" aria-controls="trialsPanel" aria-selected="false" tabindex="-1">Clinical Trials <span class="counter" id="trialsCount">0</span></button>
             </div>
           </div>
-
-          <div class="verdict-banner" id="verdict-banner" data-status="GROUNDED">
-            <div class="verdict-lead">
-              <span class="verdict-icon" id="verdict-icon" aria-hidden="true">&#10003;</span>
-              <div>
-                <div class="verdict-title" id="verdict-title">Enter a query or pick an example above</div>
-                <div class="verdict-sub" id="verdict-sub">Live PubMed, Europe PMC, and ClinicalTrials.gov retrieval enabled.</div>
-              </div>
-            </div>
-            <span class="status-chip ok" id="status-badge">READY</span>
-          </div>
-
-          <div id="brief-sentences" class="brief-list">
-            <div class="brief-item">
-              <div class="brief-reason">Verified claim sentences with citation badges will appear here. Click any claim to inspect the source paper.</div>
-            </div>
-          </div>
-
-          <div id="contradictions-box" class="contradiction-box"></div>
-
-          <div class="trials-section" id="trials-section" hidden>
-            <h3>ClinicalTrials.gov matches</h3>
-            <div id="trials-list" class="trials-list"></div>
-          </div>
-
-          <section class="papers-section" id="papers-section" aria-labelledby="papers-heading" hidden>
-            <div class="papers-header">
-              <div>
-                <h3 id="papers-heading">Retrieved papers</h3>
-                <span class="sheet-meta" id="papers-count-note"></span>
-              </div>
-              <button type="button" class="btn-secondary" id="download-bib-btn" disabled>Download .bib</button>
-            </div>
-            <div class="papers-toolbar">
-              <label class="visually-hidden" for="papers-filter-input">Filter retrieved papers</label>
-              <input
-                type="search"
-                id="papers-filter-input"
-                placeholder="Filter by title, author, journal, or year..."
-                aria-label="Filter retrieved papers"
-                spellcheck="false"
-              >
-              <label class="visually-hidden" for="papers-sort-select">Sort retrieved papers</label>
-              <select id="papers-sort-select" class="control-select" aria-label="Sort retrieved papers">
-                <option value="relevance" selected>Relevance</option>
-                <option value="citations">Most cited</option>
-                <option value="newest">Newest</option>
-              </select>
-            </div>
-            <div tabindex="0" role="region" aria-labelledby="papers-heading" class="table-wrapper papers-table-wrapper">
-              <table class="papers-table">
-                <thead>
-                  <tr>
-                    <th scope="col">PMID</th>
-                    <th scope="col">Title</th>
-                    <th scope="col">Journal</th>
-                    <th scope="col">Year</th>
-                    <th scope="col">Citations</th>
-                    <th scope="col">PDF</th>
-                  </tr>
-                </thead>
-                <tbody id="papers-tbody">
-                  <tr><td colspan="6">Run a query to browse retrieved papers.</td></tr>
-                </tbody>
-              </table>
-            </div>
+          <section id="claimsPanel" class="view-body" role="tabpanel" aria-labelledby="view-claims">
+            <div id="claimNotices"></div><div id="claimsList" class="claim-list"></div>
+            <details class="ranked" id="ranks" hidden><summary id="rankSummary">Ranked passages</summary><ol id="rankList"></ol></details>
           </section>
-
-          <div class="cross-examiner" aria-labelledby="claim-check-heading">
-            <h3 id="claim-check-heading">Check a claim</h3>
-            <label class="visually-hidden" for="custom-claim-input">Claim to verify</label>
-            <textarea
-              id="custom-claim-input"
-              class="claim-input"
-              spellcheck="false"
-              placeholder="Enter any biomedical claim to verify against the active paper or corpus..."
-            >EGFR T790M is the most frequent acquired resistance mechanism (55%) to first-line osimertinib in the FLAURA trial.</textarea>
-            <div class="cross-actions">
-              <button type="button" class="btn-primary" id="verify-claim-btn">Verify claim</button>
-              <span class="cross-target-note" id="audit-target-note">Target: PMID 36849494</span>
+          <section id="papersPanel" class="view-body" role="tabpanel" aria-labelledby="view-papers" hidden>
+            <div class="paper-toolbar" role="group" aria-label="Retrieved papers">
+              <input id="paperFilter" type="search" aria-label="Filter retrieved papers" placeholder="Filter by PMID, title, author, or journal">
+              <select id="paperSort" aria-label="Sort papers"><option value="rank">Rank</option><option value="citations">Most cited</option><option value="year">Newest</option></select>
             </div>
-            <div id="claim-audit-result" class="audit-result" hidden></div>
-          </div>
+            <div tabindex="0" role="region" aria-label="Retrieved biomedical papers" class="table-scroll">
+              <table class="pilot-table"><thead><tr><th scope="col">PMID</th><th scope="col">Paper</th><th scope="col">Citations</th><th scope="col">OA PDF</th><th scope="col">Rank / score</th></tr></thead><tbody id="paperRows"></tbody></table>
+            </div>
+            <div class="paper-actions"><button class="btn" id="savePapers" hidden>Save to local corpus</button><button class="btn" id="downloadBib" disabled>Download .bib</button></div>
+          </section>
+          <section id="trialsPanel" class="view-body" role="tabpanel" aria-labelledby="view-trials" hidden><div id="trialList" class="trial-list" role="group" aria-label="ClinicalTrials.gov matches"></div></section>
         </section>
-
-        <!-- Right Column: Sticky Source Paper -->
-        <aside class="editorial-sheet sticky-paper" aria-labelledby="offprint-heading">
-          <div class="sheet-header">
-            <h2 id="offprint-heading">Source paper</h2>
-            <span class="sheet-meta" id="offprint-selector-note">Click any claim or passage</span>
-          </div>
-
-          <article class="offprint-card" id="offprint-card">
-            <div class="offprint-topbar">
-              <span class="offprint-venue" id="offprint-venue">LOADING&hellip;</span>
-              <div class="offprint-links">
-                <span class="status-chip" id="offprint-cited-badge" hidden></span>
-                <a class="pubmed-ext-link" id="offprint-pdf-link" href="#" target="_blank" rel="noopener noreferrer" hidden>PDF &#8599;</a>
-                <a class="pubmed-ext-link" id="offprint-link" href="https://pubmed.ncbi.nlm.nih.gov/36849494/" target="_blank" rel="noopener noreferrer">PubMed &#8599;</a>
-              </div>
-            </div>
-            <h3 class="offprint-title" id="offprint-title">Loading paper&hellip;</h3>
-            <div class="offprint-authors" id="offprint-authors"></div>
-            <div class="offprint-abstract" id="offprint-abstract"></div>
-          </article>
+        <aside id="paperInspector" class="inspector glass" tabindex="-1" aria-labelledby="dossierHeading">
+          <div class="card-head"><div class="head-title"><svg class="icon" aria-hidden="true"><use href="#i-paper"></use></svg><h2 id="dossierHeading">Paper dossier</h2></div><span id="dossierRef" class="index-status"></span></div>
+          <div class="inspector-body" id="dossierBody"><p class="empty">Retrieving source paper…</p></div>
         </aside>
       </div>
-
-      <!-- Collapsible Diagnostics -->
-      <details class="drawer-panel" id="rank-shift-drawer">
-        <summary><span>Rank attribution</span></summary>
-        <div class="drawer-body">
-          <h3>Stage-by-stage retrieval ranks</h3>
-          <div tabindex="0" role="region" aria-labelledby="rank-table-caption" class="table-wrapper">
-            <table class="rank-table">
-              <caption id="rank-table-caption">BM25 vs Dense vs Weighted RRF vs Rerank + MaxSim</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Chunk &amp; Section</th>
-                  <th scope="col">BM25 Rank</th>
-                  <th scope="col">Dense Rank</th>
-                  <th scope="col">RRF Score</th>
-                  <th scope="col">Rerank (&Delta;)</th>
-                  <th scope="col">MaxSim &amp; Terms</th>
-                </tr>
-              </thead>
-              <tbody id="rank-tbody">
-                <tr><td colspan="6">Run a query to view passage rank attribution.</td></tr>
-              </tbody>
-            </table>
+    </section>
+    <section id="corpus" role="tabpanel" aria-labelledby="tab-corpus" hidden>
+      <header class="glass hero bench-hero"><svg class="facet-art" aria-hidden="true" viewBox="0 0 520 136" preserveAspectRatio="xMaxYMid meet"><use href="#facet-drawing"></use></svg><p class="eyebrow hero-label">Local collection</p><h1>Corpus &amp; Harvest</h1></header>
+      <div class="work-grid">
+        <section class="glass panel-pad" aria-labelledby="harvestHeading">
+          <h2 id="harvestHeading">NCBI Entrez batch harvester</h2>
+          <form id="harvestForm" class="fields">
+            <label class="field">PubMed query<input id="harvestQuery" value="FLAURA osimertinib C797S" minlength="2" required></label>
+            <label class="field">Maximum documents · WebEnv<input id="maxDocs" type="number" value="500" min="1" max="1000" required></label>
+            <label class="check"><input type="checkbox" id="persistCache" checked>Persist to local cache</label>
+            <div><button class="primary" id="harvestBtn">Harvest PubMed</button></div>
+          </form>
+          <p role="status" class="status" id="harvestStatus"></p>
+          <hr>
+          <h2>Custom document ingestion</h2>
+          <form id="ingestForm" class="fields">
+            <label class="field">Document format<select id="ingestFormat"><option value="pubmed_xml">PubMed XML</option><option value="europepmc_xml">Europe PMC XML</option><option value="jsonl">JSONL</option><option value="markdown">Markdown</option></select></label>
+            <label class="field">Document content<textarea id="rawText" class="mono" rows="6" required spellcheck="false"></textarea></label>
+            <div class="inline"><button class="primary" id="ingestBtn">Ingest</button><button type="button" class="btn" id="loadSample">Load Sample PubMed XML</button></div>
+          </form>
+          <p role="status" class="status" id="ingestStatus"></p>
+        </section>
+        <section class="glass panel-pad" aria-labelledby="domainHeading">
+          <h2 id="domainHeading">Local corpus domain breakdown</h2>
+          <div class="stat-line" id="domainStats"></div>
+          <div id="domainChart"><p class="empty">Loading corpus statistics…</p></div>
+          <dl class="diagnostics" id="corpusBackends"></dl>
+        </section>
+      </div>
+    </section>
+    <section id="benchmarks" role="tabpanel" aria-labelledby="tab-benchmarks" hidden>
+      <header class="glass hero bench-hero"><svg class="facet-art" aria-hidden="true" viewBox="0 0 520 136" preserveAspectRatio="xMaxYMid meet"><use href="#facet-drawing"></use></svg><p class="eyebrow hero-label">Retrieval evaluation</p><h1>Benchmarks</h1><p class="status" id="benchStats"></p></header>
+      <div class="capabilities">
+        <div class="glass capability"><span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-stack"></use></svg></span>Hybrid Bio-BM25 + PubMedBERT</div>
+        <div class="glass capability"><span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-studio"></use></svg></span>ColBERT MaxSim</div>
+        <div class="glass capability"><span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-signal"></use></svg></span>MiniLM Cross-Encoder</div>
+        <div class="glass capability"><span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>DeBERTa-v3 NLI &amp; Abstention</div>
+      </div>
+      <div class="benchmark-grid">
+        <section class="glass panel-pad"><h2>Retrieval Accuracy</h2>
+          <div class="segment bench-switch" role="group" aria-label="Retrieval Accuracy metric" data-chart="retrieval">
+            <button data-metric="recall_at_5" aria-pressed="true">Recall@5 ↑</button>
+            <button data-metric="mrr_at_10" aria-pressed="false">MRR@10 ↑</button>
+            <button data-metric="ndcg_at_10" aria-pressed="false">nDCG@10 ↑</button>
           </div>
-        </div>
-      </details>
-
-      <details class="drawer-panel" id="ablation-drawer">
-        <summary><span>100-query ablation</span></summary>
-        <div class="drawer-body">
-          <h3>100-query benchmark summary</h3>
-          <div id="ablation-cards" class="ablation-cards">
-            <div class="metric-card">Loading benchmark summary&hellip;</div>
+          <div id="retrievalChart"><p class="empty" role="status">Loading benchmark summary…</p></div>
+        </section>
+        <section class="glass panel-pad"><h2>Grounding &amp; Latency</h2>
+          <div class="segment bench-switch" role="group" aria-label="Grounding &amp; Latency metric" data-chart="grounding">
+            <button data-metric="abstention_f1" aria-pressed="true">Abstention F1 ↑</button>
+            <button data-metric="citation_precision" aria-pressed="false">Citation Precision ↑</button>
+            <button data-metric="mean_latency_ms" aria-pressed="false">Latency (ms ↓)</button>
           </div>
-          <div tabindex="0" role="region" aria-labelledby="ablation-table-caption" class="table-wrapper">
-            <table class="ablation-table">
-              <caption id="ablation-table-caption">100-query evaluation across retrieval, grounding, and abstention</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Pipeline Mode</th>
-                  <th scope="col">Recall@5</th>
-                  <th scope="col">MRR@10</th>
-                  <th scope="col">nDCG@10</th>
-                  <th scope="col">Cit. Precision</th>
-                  <th scope="col">Hallucination</th>
-                  <th scope="col">Abstention F1</th>
-                  <th scope="col">Mean Latency</th>
-                </tr>
-              </thead>
-              <tbody id="ablation-tbody">
-                <tr><td colspan="8">Loading ablation table&hellip;</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </details>
-    </main>
-
-    <footer class="colophon">
-      <span>SciRAG</span>
-      <a href="https://github.com/saqer-am" target="_blank" rel="noopener noreferrer">github.com/saqer-am</a>
-    </footer>
-  </div>
-
+          <div id="groundingChart"><p class="empty" role="status">Loading benchmark summary…</p></div>
+        </section>
+      </div>
+    </section>
+    <footer class="credit"><a href="https://github.com/saqer-am" target="_blank" rel="noopener noreferrer">Saqer Dathan ↗</a></footer>
+  </main>
+  <dialog class="glass" id="settingsDialog" closedby="any" aria-labelledby="settingsHeading">
+    <div class="card-head"><h2 id="settingsHeading">Settings</h2><button class="btn close" id="closeSettings" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="#i-cross"></use></svg></button></div>
+    <div class="fields">
+      <label class="field">Synthesis provider<select id="provider"><option value="extractive">Extractive</option><option value="gemini">Gemini</option><option value="openai">OpenAI</option><option value="ollama">Ollama</option></select></label>
+      <label class="field">Model ID<input id="modelId" placeholder="Provider default" autocomplete="off"></label>
+      <label class="field">API key · this session<input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Optional"></label>
+      <dl class="diagnostics" id="healthDetails"><dt>API</dt><dd>Checking…</dd></dl>
+    </div>
+  </dialog>
   <script>
-    (() => {
-      const metaScheme = document.querySelector('meta[name="color-scheme"]');
-      const themeButtons = Array.from(document.querySelectorAll("[data-theme-choice]"));
-      const autoBtn = document.getElementById("theme-auto-btn");
-      const mql = window.matchMedia("(prefers-color-scheme: dark)");
+    "use strict";
+    const $ = id => document.getElementById(id);
+    const all = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
+    const icon = id => `<svg class="icon" aria-hidden="true"><use href="#i-${id}"></use></svg>`;
+    const fmt = value => value == null ? '–' : Number(value).toLocaleString('en-US', {maximumFractionDigits: 1});
+    const percent = value => `${Math.round(100 * value)}%`;
+    const cleanId = value => String(value ?? '').replace(/^PMID:\s*/i, '').split('#')[0].trim();
+    const claimSentence = claim => claim.sentence.replace(/\s*\[PMID:[^\]]+\]/gi, '').trim();
+    const providerNames = {extractive: 'Extractive', gemini: 'Gemini', openai: 'OpenAI', ollama: 'Ollama'};
+    const documentCache = new Map();
+    const state = {
+      result: null, stats: null, benchmarks: null, health: null, request: null,
+      paper: '', claimIndex: -1, documentVersion: 0, auditVersion: 0,
+      queryController: null, bestPassages: new Map(), referenceIds: [],
+      metric: {retrieval: 'recall_at_5', grounding: 'abstention_f1'},
+      point: {retrieval: 0, grounding: 0, domain: 0}
+    };
 
-      function getStoredTheme() {
-        try {
-          const val = localStorage.getItem("scirag-color-scheme");
-          return val === "light" || val === "dark" ? val : null;
-        } catch (_) {
-          return null;
-        }
-      }
+    function notice(id, message = '', error = false) {
+      $(id).textContent = message;
+      $(id).classList.toggle('error', error);
+    }
 
-      function applyThemeUI() {
-        const stored = getStoredTheme();
-        const sys = mql.matches ? "dark" : "light";
-        metaScheme.content = stored ?? "light dark";
-        autoBtn.textContent = `Auto (${sys === "dark" ? "Dark" : "Light"})`;
-        for (const btn of themeButtons) {
-          const choice = btn.dataset.themeChoice;
-          const active = (choice === "auto" && stored === null) || choice === stored;
-          btn.setAttribute("aria-pressed", active ? "true" : "false");
-        }
-      }
-
-      for (const btn of themeButtons) {
-        btn.addEventListener("click", () => {
-          const choice = btn.dataset.themeChoice;
-          try {
-            if (choice === "auto") {
-              localStorage.removeItem("scirag-color-scheme");
-            } else {
-              localStorage.setItem("scirag-color-scheme", choice);
-            }
-          } catch (_) {}
-          applyThemeUI();
-        });
-      }
-
-      window.addEventListener("storage", (ev) => {
-        if (ev.key === "scirag-color-scheme") {
-          applyThemeUI();
-        }
-      });
-      mql.addEventListener("change", applyThemeUI);
-      applyThemeUI();
-
-      const form = document.getElementById("query-form");
-      const queryInput = document.getElementById("query-input");
-      const depthSelect = document.getElementById("depth-select");
-      const submitBtn = document.getElementById("submit-btn");
-      const sourceSelect = document.getElementById("source-select");
-      const localSourceOption = document.getElementById("local-source-option");
-      const llmProviderSelect = document.getElementById("llm-provider-select");
-      const llmKeyWrap = document.getElementById("llm-key-wrap");
-      const llmKeyInput = document.getElementById("llm-key-input");
-      const llmModelWrap = document.getElementById("llm-model-wrap");
-      const llmModelInput = document.getElementById("llm-model-input");
-      const modelSummary = document.getElementById("model-summary");
-      const liveStatus = document.getElementById("live-status");
-      const customClaimInput = document.getElementById("custom-claim-input");
-      const verifyClaimBtn = document.getElementById("verify-claim-btn");
-      const auditTargetNote = document.getElementById("audit-target-note");
-      const claimAuditResult = document.getElementById("claim-audit-result");
-      const fetchAllBtn = document.getElementById("fetch-all-btn");
-      const harvestBtn = document.getElementById("harvest-btn");
-      const copyBibtexBtn = document.getElementById("copy-bibtex-btn");
-      const copyMdBtn = document.getElementById("copy-md-btn");
-      const papersSection = document.getElementById("papers-section");
-      const papersCountNote = document.getElementById("papers-count-note");
-      const papersFilterInput = document.getElementById("papers-filter-input");
-      const papersSortSelect = document.getElementById("papers-sort-select");
-      const papersTbody = document.getElementById("papers-tbody");
-      const downloadBibBtn = document.getElementById("download-bib-btn");
-
-      let activeOffprintPmid = "36849494";
-      let activeHighlightTerms = ["FLAURA", "NCT02296125", "MET", "C797S", "T790M", "osimertinib", "16%", "6%"];
-      let currentLiveResponse = null;
-      let paperMetadataMap = {};
-      let allPapersList = [];
-      let lastSearchedQuery = "";
-
-      function syncSourceControls() {
-        depthSelect.disabled = sourceSelect.value === "local";
-      }
-      sourceSelect.addEventListener("change", syncSourceControls);
-      syncSourceControls();
-
-      const PROVIDER_LABELS = {
-        extractive: "Extractive · No key",
-        gemini: "Gemini",
-        openai: "OpenAI",
-        ollama: "Ollama local",
+    async function api(path, body, options = {}) {
+      const request = body === undefined ? {} : {
+        method: 'POST', headers: {'Content-Type': 'application/json', ...options.headers}, body: JSON.stringify(body)
       };
+      const response = await fetch(path, {...request, signal: options.signal});
+      if (!response.ok) {
+        const detail = (await response.json().catch(() => ({}))).detail;
+        throw new Error(typeof detail === 'string' ? detail : `Request failed (HTTP ${response.status}).`);
+      }
+      return response.json();
+    }
 
-      const MODEL_PLACEHOLDERS = {
-        gemini: "gemini-2.5-flash",
-        openai: "gpt-4o-mini",
-        ollama: "qwen2.5",
+    function externalLink(url, label) {
+      if (!url) return '';
+      try {
+        const target = new URL(url);
+        if (['https:', 'http:'].includes(target.protocol)) {
+          return `<a href="${esc(target.href)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
+        }
+      } catch {}
+      return '';
+    }
+
+    function markEntities(text, terms) {
+      const entities = [...new Set(terms.filter(Boolean))].sort((a, b) => b.length - a.length);
+      if (!entities.length) return esc(text);
+      const alternatives = entities.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(${alternatives.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+      return String(text).split(pattern).map((part, i) => i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)).join('');
+    }
+
+    function arrowIndex(key, index, length) {
+      switch (key) {
+        case 'ArrowRight': return (index + 1) % length;
+        case 'ArrowLeft': return (index + length - 1) % length;
+        case 'Home': return 0;
+        case 'End': return length - 1;
+        default: return -1;
+      }
+    }
+
+    function selectTab(tab) {
+      for (const item of all('[role="tab"]', tab.parentElement)) {
+        const active = item === tab;
+        item.setAttribute('aria-selected', String(active));
+        item.tabIndex = active ? 0 : -1;
+        item.toggleAttribute('focusgroupstart', active);
+        $(item.getAttribute('aria-controls')).hidden = !active;
+      }
+      if (tab.id === 'tab-benchmarks') loadBenchmarks();
+    }
+    for (const list of all('[role="tablist"]')) {
+      list.addEventListener('click', event => {
+        const tab = event.target.closest('[role="tab"]');
+        if (tab) selectTab(tab);
+      });
+      list.addEventListener('keydown', event => {
+        const tabs = all('[role="tab"]', list);
+        const index = arrowIndex(event.key, tabs.indexOf(event.target), tabs.length);
+        if (index < 0) return;
+        event.preventDefault();
+        selectTab(tabs[index]);
+        tabs[index].focus();
+      });
+    }
+
+    const themeKey = 'scirag-color-scheme';
+    const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+    function applyScheme(choice) {
+      const explicit = choice === 'light' || choice === 'dark';
+      schemeMeta.content = explicit ? choice : 'light dark';
+      for (const button of all('[data-scheme]')) {
+        button.setAttribute('aria-pressed', String(button.dataset.scheme === (explicit ? choice : 'system')));
+      }
+    }
+    applyScheme(schemeMeta.content);
+    for (const button of all('[data-scheme]')) {
+      button.addEventListener('click', () => {
+        const choice = button.dataset.scheme;
+        try {
+          if (choice === 'system') localStorage.removeItem('scirag-color-scheme');
+          else localStorage.setItem(themeKey, choice);
+        } catch {}
+        applyScheme(choice);
+      });
+    }
+    window.addEventListener('storage', event => {
+      if (event.key === themeKey || event.key === null) {
+        try { applyScheme(localStorage.getItem(themeKey)); } catch {}
+      }
+    });
+
+    const dialog = $('settingsDialog');
+    $('settingsBtn').addEventListener('click', () => { dialog.showModal(); loadHealth(); });
+    $('closeSettings').addEventListener('click', () => dialog.close());
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      dialog.addEventListener('click', event => {
+        const box = dialog.getBoundingClientRect();
+        if (event.target === dialog && (event.clientX < box.left || event.clientX > box.right ||
+            event.clientY < box.top || event.clientY > box.bottom)) dialog.close();
+      });
+    }
+    // Bind credentials to the selected provider as well as the browser tab.
+    function syncProvider() {
+      const provider = $('provider').value;
+      $('modelId').disabled = provider === 'extractive';
+      $('apiKey').disabled = !['openai', 'gemini'].includes(provider);
+      for (const id of ['modelId', 'apiKey']) {
+        const field = $(id);
+        field.value = '';
+        try { if (!field.disabled) field.value = sessionStorage.getItem(`scirag-${provider}-${id}`) || ''; } catch {}
+      }
+    }
+    for (const id of ['modelId', 'apiKey']) {
+      $(id).addEventListener('input', () => {
+        const key = `scirag-${$('provider').value}-${id}`;
+        try {
+          if ($(id).value) sessionStorage.setItem(key, $(id).value);
+          else sessionStorage.removeItem(key);
+        } catch {}
+      });
+    }
+    $('provider').addEventListener('change', syncProvider);
+    syncProvider();
+
+    function backendRows(info) {
+      return `<dt>Dense backend</dt><dd>${esc(info.dense_backend)}</dd><dt>NLI backend</dt><dd>${esc(info.nli_backend)}</dd>`;
+    }
+    async function loadHealth() {
+      try {
+        state.health = await api('/healthz');
+        $('healthDetails').innerHTML = `<dt>API ${esc(state.health.version)}</dt><dd>${esc(state.health.status)}</dd>${backendRows(state.health)}`;
+        $('indexStatus').textContent = 'Local index online';
+        $('indexStatus').dataset.online = String(state.health.status === 'ok');
+      } catch (error) {
+        $('indexStatus').textContent = 'Health unavailable';
+        $('indexStatus').dataset.online = 'false';
+        $('healthDetails').innerHTML = `<dt>Health check</dt><dd>${esc(error.message)}</dd>`;
+      }
+    }
+    let statsVersion = 0;
+    async function loadStats() {
+      const version = ++statsVersion;
+      try {
+        const stats = await api('/v1/corpus/stats');
+        if (statsVersion !== version) return;
+        state.stats = stats;
+        $('source').querySelector('[value="local"]').textContent = `Local ${fmt(stats.documents)}-Paper Corpus`;
+        $('domainStats').textContent = `${fmt(stats.documents)} documents · ${fmt(stats.chunks)} chunks` +
+          (stats.year_min == null ? '' : ` · ${stats.year_min}–${stats.year_max}`);
+        $('corpusBackends').innerHTML = backendRows(stats);
+        renderDomainChart();
+        renderPool();
+      } catch (error) {
+        if (statsVersion === version) $('domainChart').innerHTML = `<p class="empty">Corpus statistics unavailable. ${esc(error.message)}</p>`;
+      }
+    }
+
+    function renderPool() {
+      const result = state.result;
+      if (result && result.source_mode !== 'local') {
+        $('poolValue').textContent = fmt(result.pubmed_total_count);
+        $('poolNote').textContent = `PubMed matches · ${fmt(result.live_docs_ingested)} indexed`;
+      } else if (state.stats) {
+        $('poolValue').textContent = fmt(state.stats.documents);
+        $('poolNote').textContent = `Local documents · ${fmt(state.stats.chunks)} chunks`;
+      }
+    }
+
+    function claimBadge(claim) {
+      if (claim.nli_label === 'contradiction') return ['Contradicted', 'bad', 'cross'];
+      return claim.supported ? ['Supported', 'ok', 'check'] : ['Weak', 'warn', 'minus'];
+    }
+    function badge(label, tone, glyph) {
+      return `<span class="badge ${tone}">${icon(glyph)}${esc(label)}</span>`;
+    }
+    function citeButton(pmid, claimIndex) {
+      const number = state.referenceIds.indexOf(pmid) + 1;
+      return `<button class="citation" data-pmid="${esc(pmid)}" data-claim="${claimIndex}">${icon('link')}[${number}] PMID ${esc(pmid)}</button>`;
+    }
+    function renderClaims(answer) {
+      const claims = answer.verification.claim_verdicts;
+      const alerts = (answer.contradictions || []).map(c =>
+        `<div class="callout"><strong>Inter-study conflict · ${percent(c.contradiction_score)}</strong>
+          <p>${esc(c.summary)}</p><p>PMID ${esc(c.pmid_a)} · ${esc(c.claim_a)}</p><p>PMID ${esc(c.pmid_b)} · ${esc(c.claim_b)}</p></div>`
+      );
+      if (answer.abstained) alerts.unshift(`<p class="callout">${esc(answer.verification.abstention_reason || answer.answer)}</p>`);
+      $('claimNotices').innerHTML = alerts.join('');
+      $('claimsList').innerHTML = claims.map((claim, index) => {
+        const ids = [...new Set(claim.citation_ids.map(cleanId).filter(Boolean))];
+        const tag = ids.length ? 'button' : 'p';
+        const attrs = ids.length ? `data-pmid="${esc(ids[0])}" data-claim="${index}" aria-pressed="false"` : '';
+        const probability = percent(claim.nli_entailment);
+        return `<article class="selectable" data-index="${index}">
+          <div class="claim-lead"><span class="claim-id">CLAIM ${String(index + 1).padStart(2, '0')}</span>${badge(...claimBadge(claim))}</div>
+          <${tag} class="claim-text" ${attrs}>${esc(claimSentence(claim))}</${tag}>
+          <div class="claim-foot">${ids.map(id => citeButton(id, index)).join('')}
+            <span class="confidence">NLI entailment <span class="meter" aria-hidden="true"><i style="width:${probability}"></i></span>${probability}</span>
+          </div></article>`;
+      }).join('') || '<p class="empty">No verified claims.</p>';
+      $('claimsCount').textContent = claims.length;
+      const passages = answer.retrieved_passages;
+      $('ranks').hidden = !passages.length;
+      $('rankSummary').textContent = `Ranked passages (${passages.length})`;
+      $('rankList').innerHTML = passages.map(p => {
+        const ranks = [['BM25', p.bm25_rank], ['Dense', p.dense_rank], ['Rerank', p.rerank_rank]];
+        const stages = ranks.filter(([, rank]) => rank != null).map(([name, rank]) => `${name} #${rank}`);
+        if (p.rrf_score != null) stages.push(`RRF ${p.rrf_score.toFixed(4)}`);
+        if (p.maxsim_score != null) stages.push(`MaxSim ${p.maxsim_score.toFixed(3)}`);
+        return `<li><button data-pmid="${esc(cleanId(p.chunk.pmid))}">${esc(p.chunk.title)}</button>
+          <span class="subline mono">${esc(p.chunk.chunk_id)} · ${esc(p.chunk.section)} · Score ${p.score.toFixed(3)}</span>
+          <span class="subline">${esc(stages.join(' · '))}</span><p class="passage-text">${esc(p.chunk.text)}</p></li>`;
+      }).join('');
+    }
+
+    function renderPapers() {
+      if (!state.result) return;
+      const filter = $('paperFilter').value.trim().toLowerCase();
+      const sort = $('paperSort').value;
+      const papers = state.result.all_papers.filter(p => [p.pmid, p.title, p.journal, p.year, p.authors_short]
+        .some(value => String(value ?? '').toLowerCase().includes(filter)));
+      const rank = p => state.bestPassages.get(cleanId(p.pmid))?.rank ?? Infinity;
+      papers.sort((a, b) => {
+        if (sort === 'citations') return (b.cited_by_count ?? -1) - (a.cited_by_count ?? -1);
+        if (sort === 'year') return (b.year ?? 0) - (a.year ?? 0);
+        return rank(a) === rank(b) ? 0 : rank(a) - rank(b);
+      });
+      $('paperRows').innerHTML = papers.map(p => {
+        const pmid = cleanId(p.pmid);
+        const passage = state.bestPassages.get(pmid);
+        return `<tr data-pmid="${esc(pmid)}" data-selected="${pmid === state.paper}">
+          <td data-label="PMID" class="mono">${esc(pmid)}</td>
+          <td class="paper-title"><button class="paper-btn" data-pmid="${esc(pmid)}">${esc(p.title)}</button><span class="subline">${esc([p.journal, p.year].filter(Boolean).join(' · '))}</span></td>
+          <td data-label="Citations">${fmt(p.cited_by_count)}</td><td data-label="PDF">${externalLink(p.pdf_url, 'OA PDF') || '–'}</td>
+          <td data-label="Rank / score" class="mono">${passage ? `#${passage.rank} / ${passage.score.toFixed(3)}` : '–'}</td></tr>`;
+      }).join('') || `<tr><td colspan="5" class="empty">${filter ? 'No papers match this filter.' : 'No papers retrieved.'}</td></tr>`;
+    }
+    $('paperFilter').addEventListener('input', renderPapers);
+    $('paperSort').addEventListener('change', renderPapers);
+
+    function renderTrials(trials) {
+      $('trialList').innerHTML = trials.map(t => `<article class="trial-card">
+        <div class="claim-lead"><span class="claim-id">${esc(t.nct_id)}</span><span class="badge">${esc(t.status.replaceAll('_', ' '))}</span></div>
+        <h3>${esc(t.title)}</h3><p>${esc(t.phases.join(' / ') || 'Phase unreported')} · Enrollment ${fmt(t.enrollment)}</p>
+        <p>Sponsor · ${esc(t.lead_sponsor || 'Unreported')}</p><p>${esc(t.conditions.join(', '))}</p>
+        ${externalLink(t.url, 'ClinicalTrials.gov')}</article>`).join('') ||
+        `<p class="empty">${state.request.include_trials ? 'No linked trials returned.' : 'Trial lookup was off for this query.'}</p>`;
+    }
+
+    function syncSelection() {
+      for (const card of all('.selectable', $('claimsList'))) {
+        const selected = Number(card.dataset.index) === state.claimIndex;
+        card.dataset.selected = String(selected);
+        card.querySelector('button.claim-text')?.setAttribute('aria-pressed', String(selected));
+      }
+      for (const row of all('tr[data-pmid]', $('paperRows'))) row.dataset.selected = String(row.dataset.pmid === state.paper);
+    }
+
+    function renderDossier(doc) {
+      const answer = state.result.grounded_answer;
+      const claim = answer.verification.claim_verdicts[state.claimIndex];
+      const skipWords = new Set(['what', 'with', 'does', 'that', 'from', 'the', 'and', 'are', 'for', 'was', 'which']);
+      const queryTerms = (answer.query.match(/[\p{L}\p{N}][\p{L}\p{N}-]+/gu) || []).filter(t => !skipWords.has(t.toLowerCase()));
+      const terms = [...queryTerms, ...(claim?.matched_identifiers || []), ...(claim?.missing_identifiers || [])];
+      const confidence = claim ? percent(claim.nli_entailment) : null;
+      const authors = doc.authors.length > 4 ? `${doc.authors.slice(0, 3).join(', ')} et al.` : doc.authors.join(', ');
+      const meta = [`PMID ${cleanId(doc.pmid)}`, doc.pmcid, doc.doi && `DOI ${doc.doi}`,
+        doc.cited_by_count != null && `Cited by ${fmt(doc.cited_by_count)}`].filter(Boolean);
+      const sections = Object.entries(doc.sections).filter(([name, text]) => text &&
+        !(name.toLowerCase() === 'abstract' && text.trim() === doc.abstract.trim()));
+      $('dossierBody').innerHTML = `<article class="plate"><p class="journal">${esc([doc.journal, doc.year].filter(Boolean).join(' · ') || 'Source record')}</p>
+        <h3>${esc(doc.title)}</h3><p class="authors">${esc(authors)}</p>
+        <div class="plate-meta">${meta.map(m => `<span>${esc(m)}</span>`).join('')}</div>
+        <div class="inline">${/^\d+$/.test(cleanId(doc.pmid)) ? externalLink(doc.pubmed_url, 'PubMed') : ''}${externalLink(doc.pdf_url, 'OA PDF')}</div></article>
+        ${claim ? `<div class="confidence-box"><div class="readout-line"><span>Claim ${state.claimIndex + 1} · NLI entailment</span><strong class="mono">${confidence}</strong></div>
+          <div class="ci-track"><i style="width:${confidence}"></i></div></div>` : ''}
+        <div class="paper-text" tabindex="0" role="region" aria-label="Paper abstract and sections">
+          <h3>Abstract</h3><p>${doc.abstract ? markEntities(doc.abstract, terms) : 'No abstract available.'}</p>
+          ${sections.map(([name, text]) => `<details><summary>${esc(name)}</summary><p>${markEntities(text, terms)}</p></details>`).join('')}
+        </div><button class="btn" id="verifyPaper">${icon('verify')}Verify Claim Against This PMID</button>`;
+    }
+
+    async function selectPaper(pmid, claimIndex = -1) {
+      const version = ++state.documentVersion;
+      state.paper = cleanId(pmid);
+      state.claimIndex = claimIndex;
+      syncSelection();
+      const ref = state.referenceIds.indexOf(state.paper);
+      $('dossierRef').textContent = ref >= 0 ? `REFERENCE [${ref + 1}]` : '';
+      if (!state.paper) {
+        $('dossierBody').innerHTML = '<p class="empty">No source paper available.</p>';
+        return;
+      }
+      const key = state.paper;
+      $('dossierBody').innerHTML = '<p class="empty" role="status">Loading source paper…</p>';
+      let pending = documentCache.get(key);
+      if (!pending) {
+        pending = api(`/v1/documents/${encodeURIComponent(key)}`);
+        documentCache.set(key, pending);
+      }
+      try {
+        const doc = await pending;
+        if (version === state.documentVersion) renderDossier(doc);
+      } catch (error) {
+        if (documentCache.get(key) === pending) documentCache.delete(key);
+        if (version === state.documentVersion) $('dossierBody').innerHTML = `<p class="empty">${esc(error.message)}</p><button class="btn" id="retryPaper">Retry paper</button>`;
+      }
+    }
+    $('evidence').addEventListener('click', event => {
+      if (event.target.closest('a')) return;
+      const target = event.target.closest('[data-pmid]');
+      if (target) selectPaper(target.dataset.pmid, target.hasAttribute('data-claim') ? Number(target.dataset.claim) : -1);
+      if (event.target.closest('#retryPaper')) selectPaper(state.paper, state.claimIndex);
+      if (event.target.closest('#verifyPaper')) {
+        const claim = state.result.grounded_answer.verification.claim_verdicts[state.claimIndex];
+        if (claim) $('claimText').value = claimSentence(claim);
+        $('targetPmid').value = state.paper;
+        resetAudit();
+        $('advancedDetails').open = true;
+        $('claimText').focus({preventScroll: true});
+        $('advancedDetails').scrollIntoView({block: 'start'});
+      }
+    });
+
+    function renderResult(result, request) {
+      state.result = result;
+      state.request = request;
+      const answer = result.grounded_answer;
+      const claims = answer.verification.claim_verdicts;
+      state.referenceIds = [...new Set([...answer.citations, ...claims.flatMap(c => c.citation_ids)].map(cleanId).filter(Boolean))];
+      state.bestPassages.clear();
+      for (const passage of answer.retrieved_passages) {
+        const id = cleanId(passage.chunk.pmid);
+        if (!state.bestPassages.has(id)) state.bestPassages.set(id, passage);
+      }
+      // Live enrichment can add OA and citation metadata to a previously viewed local paper.
+      if (result.source_mode !== 'local') for (const paper of result.all_papers) documentCache.delete(cleanId(paper.pmid));
+      const verdicts = {
+        GROUNDED: ['GROUNDED', 'ok'], PARTIALLY_SUPPORTED: ['PARTIALLY SUPPORTED', 'warn'],
+        CONFLICTING_EVIDENCE: ['CONFLICTING', 'bad'], INSUFFICIENT_EVIDENCE: ['ABSTAINED', 'warn']
       };
+      const [label, tone] = verdicts[answer.abstained ? 'INSUFFICIENT_EVIDENCE' : answer.status];
+      $('verdictValue').textContent = label;
+      $('verdictValue').className = `k-value ${tone}`;
+      $('verdictNote').textContent = `${percent(answer.verification.citation_precision)} citation precision`;
+      const first = answer.retrieved_passages[0];
+      const reranked = first?.rerank_rank != null;
+      $('rankValue').textContent = first ? Number(first.channel_scores.rerank ?? first.score).toFixed(3) : '–';
+      $('rankNote').textContent = `${reranked ? 'Rerank' : 'Retrieval'} score · ${fmt(answer.latency_ms)} ms`;
+      $('trialsValue').textContent = fmt(result.clinical_trials.length);
+      const [provider, ...model] = result.llm_used.split(':');
+      $('trialsNote').textContent = `ClinicalTrials.gov · ${providerNames[provider] || provider}`;
+      $('trialsNote').title = model.join(':');
+      renderPool();
+      $('copyBib').disabled = !result.bibtex.trim();
+      $('copyMd').disabled = false;
+      $('downloadBib').disabled = !result.all_papers.length;
+      $('savePapers').hidden = result.source_mode === 'local' || !result.live_docs_ingested;
+      $('harvestAll').hidden = !(result.pubmed_total_count > result.live_docs_ingested);
+      $('harvestAll').title = `Harvest up to ${fmt(Math.min(1000, result.pubmed_total_count))} documents`;
+      $('paperFilter').value = '';
+      $('papersCount').textContent = result.all_papers.length;
+      $('trialsCount').textContent = result.clinical_trials.length;
+      renderClaims(answer);
+      renderPapers();
+      renderTrials(result.clinical_trials);
+      const index = claims.findIndex(c => c.citation_ids.length);
+      const initial = index >= 0 ? claims[index].citation_ids[0] : first?.chunk.pmid || result.all_papers[0]?.pmid;
+      selectPaper(initial, index);
+      for (const chip of all('[data-query]')) chip.setAttribute('aria-pressed', String(chip.dataset.query === answer.query));
+    }
 
-      function updateModelControls() {
-        const prov = llmProviderSelect.value;
-        modelSummary.textContent = `Model: ${PROVIDER_LABELS[prov] || prov}`;
-        llmKeyWrap.hidden = !(prov === "gemini" || prov === "openai");
-        llmModelWrap.hidden = prov === "extractive";
-        llmModelInput.placeholder = MODEL_PLACEHOLDERS[prov] || "Default model";
+    async function runQuery() {
+      const query = $('query').value.trim();
+      if (query.length < 2) {
+        notice('queryStatus', 'Enter at least two characters.', true);
+        return;
       }
-      llmProviderSelect.addEventListener("change", updateModelControls);
-      updateModelControls();
-
-      function escapeHtml(text) {
-        return String(text)
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
+      state.queryController?.abort();
+      const controller = new AbortController();
+      state.queryController = controller;
+      const provider = $('provider').value;
+      const request = {
+        query, top_k: Number($('topK').value), mode: $('mode').value,
+        enable_gate: $('gate').checked, source: $('source').value, max_live_docs: Number($('depth-select').value),
+        include_trials: $('includeTrials').checked, llm_provider: provider, llm_model: $('modelId').value.trim() || null
+      };
+      const headers = {};
+      if (!$('apiKey').disabled && $('apiKey').value.trim()) headers['X-LLM-Api-Key'] = $('apiKey').value.trim();
+      $('queryForm').setAttribute('aria-busy', 'true');
+      notice('queryStatus', `Searching for “${query}”…`);
+      notice('exportStatus');
+      try {
+        const result = await api('/v1/live-query', request, {signal: controller.signal, headers});
+        if (controller !== state.queryController) return;
+        resetAudit();
+        renderResult(result, request);
+        notice('queryStatus');
+        $('resultAnnouncement').textContent = `${result.grounded_answer.status.replaceAll('_', ' ')}. ${result.all_papers.length} papers for ${query}.`;
+      } catch (error) {
+        if (controller !== state.queryController) return;
+        const previous = state.result ? ` Showing results for “${state.result.grounded_answer.query}”.` : '';
+        notice('queryStatus', `${error.message}${previous}`, true);
+        if (!state.result) {
+          $('claimsList').innerHTML = '<p class="empty">Query unavailable.</p>';
+          $('dossierBody').innerHTML = '<p class="empty">No source paper loaded.</p>';
+          for (const id of ['verdictValue', 'rankValue', 'trialsValue']) $(id).textContent = '–';
+        }
+      } finally {
+        if (controller === state.queryController) $('queryForm').removeAttribute('aria-busy');
       }
+    }
+    $('queryForm').addEventListener('submit', event => { event.preventDefault(); runQuery(); });
+    for (const chip of all('[data-query]')) chip.addEventListener('click', () => {
+      $('query').value = chip.dataset.query;
+      runQuery();
+    });
+    function syncSource() { $('depth-select').disabled = $('source').value === 'local'; }
+    $('source').addEventListener('change', () => {
+      syncSource();
+      $('includeTrials').checked = $('source').value !== 'local';
+    });
+    syncSource();
 
-      function stripPmid(cidOrPmid) {
-        return String(cidOrPmid || "").replace(/^PMID:/i, "").split("#")[0].trim();
+    function resetAudit() {
+      ++state.auditVersion;
+      $('auditResult').replaceChildren();
+      $('auditBtn').disabled = false;
+    }
+    $('claimText').addEventListener('input', resetAudit);
+    $('targetPmid').addEventListener('input', resetAudit);
+    $('auditForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const version = ++state.auditVersion;
+      const claim = $('claimText').value.trim();
+      if (claim.length < 2) {
+        $('auditResult').textContent = 'Enter a claim of at least two characters.';
+        return;
       }
-
-      const HIGHLIGHT_STOPWORDS = new Set([
-        "a", "an", "and", "are", "as", "at", "be", "been", "being", "between", "both",
-        "but", "by", "can", "could", "did", "do", "does", "during", "each", "for",
-        "from", "had", "has", "have", "having", "how", "in", "into", "is", "it", "its",
-        "may", "might", "more", "most", "no", "not", "of", "on", "or", "other", "our",
-        "out", "over", "per", "should", "such", "than", "that", "the", "their", "them",
-        "then", "there", "these", "they", "this", "those", "through", "to", "under",
-        "until", "upon", "using", "used", "was", "were", "what", "when", "where",
-        "which", "while", "who", "will", "with", "without", "would",
-        "about", "after", "against", "before", "among", "compared", "compare",
-        "contrast", "drives", "occurred", "study", "studies", "trial", "trials",
-        "patient", "patients", "treatment", "therapy", "clinical", "effect", "effects",
-        "result", "results", "outcome", "outcomes", "analysis", "mechanism", "mechanisms",
-        "based", "associated", "evaluate", "evaluated", "shows", "showed", "found"
-      ]);
-
-      function extractHighlightTerms(text) {
-        const raw = String(text || "").match(/\b\d+(?:\.\d+)?%|\b\d+(?:\.\d+)?\s*(?:nM|uM|mM|mg|HR)\b|[A-Za-z0-9][A-Za-z0-9.*-]{2,}/g) || [];
-        const uniq = [];
-        for (const t of raw) {
-          const cleaned = t.replace(/[.,;:!?)]+$/, "");
-          const low = cleaned.toLowerCase();
-          if (cleaned.length < 3 && !/^[A-Z0-9]{2}$/.test(cleaned)) continue;
-          if (HIGHLIGHT_STOPWORDS.has(low)) continue;
-          if (!uniq.some((u) => u.toLowerCase() === low)) {
-            uniq.push(cleaned);
-          }
-        }
-        uniq.sort((a, b) => b.length - a.length);
-        return uniq.slice(0, 14);
+      $('auditResult').textContent = 'Checking claim…';
+      $('auditBtn').disabled = true;
+      try {
+        const audit = await api('/v1/verify-claim', {claim, pmid: cleanId($('targetPmid').value) || null, query: state.result?.grounded_answer.query || null});
+        if (version !== state.auditVersion) return;
+        const tone = audit.label === 'SUPPORTED' ? 'ok' : audit.label === 'CONTRADICTED' ? 'bad' : 'warn';
+        const probabilities = [['Entailment', audit.nli_entailment], ['Contradiction', audit.nli_contradiction], ['Neutral', audit.nli_neutral]];
+        const identifiers = [['Matched', audit.matched_identifiers, 'ok'], ['Missing', audit.missing_identifiers, 'warn']];
+        $('auditResult').innerHTML = `<div class="audit-out"><strong class="${tone}">${esc(audit.verdict_banner)}</strong>
+          ${probabilities.map(([name, p]) => `<div class="probability"><span>${name}</span><span class="meter"><i style="width:${percent(p)}"></i></span><span>${percent(p)}</span></div>`).join('')}
+          ${identifiers.map(([name, ids, color]) => `<div class="id-row"><span>${name}</span>${ids.length ? ids.map(id => `<span class="badge ${color}">${esc(id)}</span>`).join('') : 'None'}</div>`).join('')}
+          ${audit.evidence_text ? `<details><summary>Evidence · PMID ${esc(audit.evidence_pmid)}</summary><strong>${esc(audit.evidence_title)}</strong><p class="passage-text">${esc(audit.evidence_text)}</p></details>` : ''}</div>`;
+      } catch (error) {
+        if (version === state.auditVersion) $('auditResult').textContent = error.message;
+      } finally {
+        if (version === state.auditVersion) $('auditBtn').disabled = false;
       }
+    });
 
-      function highlightAbstractHtml(abstractText, terms) {
-        const rawText = String(abstractText || "");
-        const filtered = (terms || []).filter((t) => t && !HIGHLIGHT_STOPWORDS.has(t.toLowerCase()) && t.length >= 2);
-        const sorted = [...filtered].sort((a, b) => b.length - a.length);
-        const escapedPatterns = sorted.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-        const quantPart = "\\b\\d+(?:\\.\\d+)?%|\\b\\d+(?:\\.\\d+)?\\s*(?:nM|uM|mM|mg|HR)\\b";
-        const body = escapedPatterns.length ? `${escapedPatterns.join("|")}|${quantPart}` : quantPart;
-        const rx = new RegExp(`(?<![A-Za-z0-9_-])(?:${body})(?![A-Za-z0-9_-])`, "gi");
-
-        let out = "";
-        let lastIdx = 0;
-        for (const match of rawText.matchAll(rx)) {
-          const idx = match.index ?? 0;
-          if (idx > lastIdx) {
-            out += escapeHtml(rawText.slice(lastIdx, idx));
-          }
-          out += `<mark>${escapeHtml(match[0])}</mark>`;
-          lastIdx = idx + match[0].length;
-        }
-        if (lastIdx < rawText.length) {
-          out += escapeHtml(rawText.slice(lastIdx));
-        }
-        return out || escapeHtml(rawText);
+    async function copyResult(type) {
+      const result = state.result;
+      if (!result) return;
+      const answer = result.grounded_answer;
+      const refs = state.referenceIds.map((id, i) => `[${i + 1}] PMID ${id} https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(id)}/`);
+      const text = type === 'BibTeX' ? result.bibtex : [
+        `# ${answer.query}`, `**${$('verdictValue').textContent}** · ${percent(answer.verification.citation_precision)} citation precision`,
+        answer.answer, refs.join('\n')
+      ].filter(Boolean).join('\n\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        notice('exportStatus', `${type} copied.`);
+      } catch {
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.className = 'sr-only';
+        document.body.append(field);
+        const focused = document.activeElement;
+        field.select();
+        let copied = false;
+        try { copied = document.execCommand('copy'); } catch {}
+        field.remove();
+        focused?.focus({preventScroll: true});
+        notice('exportStatus', copied ? `${type} copied.` : 'Clipboard unavailable in this browser.', !copied);
       }
+    }
+    $('copyBib').addEventListener('click', () => copyResult('BibTeX'));
+    $('copyMd').addEventListener('click', () => copyResult('Markdown'));
 
-      function highlightPaperRow(cleanPmid) {
-        if (!papersTbody) return;
-        papersTbody.querySelectorAll("tr[data-paper-pmid]").forEach((row) => {
-          row.classList.toggle("is-selected-row", row.dataset.paperPmid === cleanPmid);
-        });
-      }
-
-      async function loadOffprint(pmid, highlightTerms) {
-        const cleanPmid = stripPmid(pmid);
-        if (!cleanPmid) return;
-        activeOffprintPmid = cleanPmid;
-        auditTargetNote.textContent = `Target: PMID ${cleanPmid}`;
-        highlightPaperRow(cleanPmid);
-        const venueEl = document.getElementById("offprint-venue");
-        const linkEl = document.getElementById("offprint-link");
-        const pdfEl = document.getElementById("offprint-pdf-link");
-        const citedBadgeEl = document.getElementById("offprint-cited-badge");
-        const titleEl = document.getElementById("offprint-title");
-        const authorsEl = document.getElementById("offprint-authors");
-        const absEl = document.getElementById("offprint-abstract");
-
-        venueEl.textContent = `LOADING PMID ${cleanPmid}\u2026`;
-        pdfEl.hidden = true;
-        citedBadgeEl.hidden = true;
-        try {
-          const resp = await fetch(`/v1/documents/${encodeURIComponent(cleanPmid)}`);
-          if (!resp.ok) {
-            throw new Error(`Document PMID ${cleanPmid} not found`);
-          }
-          const doc = await resp.json();
-          const meta = paperMetadataMap[cleanPmid] || {};
-          const journal = doc.journal || meta.journal || "PubMed";
-          const year = doc.year || meta.year || "";
-          const citedBy = doc.cited_by_count ?? meta.cited_by_count;
-          const pdfUrl = doc.pdf_url || meta.pdf_url;
-
-          const venueBits = [journal, year, `PMID ${doc.pmid}`].filter(Boolean);
-          venueEl.textContent = venueBits.join(" \u00B7 ");
-          if (citedBy !== null && citedBy !== undefined) {
-            citedBadgeEl.textContent = `Cited by ${citedBy}`;
-            citedBadgeEl.hidden = false;
-          }
-          linkEl.href = doc.pubmed_url || `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(doc.pmid)}/`;
-          if (pdfUrl) {
-            pdfEl.href = pdfUrl;
-            pdfEl.hidden = false;
-          }
-
-          titleEl.textContent = doc.title;
-          const authors = (doc.authors && doc.authors.length) ? doc.authors : (meta.authors || []);
-          authorsEl.textContent = authors.length > 6
-            ? `${authors.slice(0, 6).join(", ")}, et al.`
-            : authors.join(", ");
-
-          const bodyText = doc.abstract || Object.values(doc.sections || {}).join("\n\n") || "(No abstract available)";
-          const terms = highlightTerms && highlightTerms.length ? highlightTerms : activeHighlightTerms;
-          absEl.innerHTML = highlightAbstractHtml(bodyText, terms);
-        } catch (err) {
-          venueEl.textContent = `PMID ${cleanPmid}`;
-          titleEl.textContent = err.message;
-          authorsEl.textContent = "";
-          absEl.textContent = "";
-        }
-      }
-
-      function verdictDisplayMeta(status, abstained) {
-        if (abstained || status === "INSUFFICIENT_EVIDENCE") {
-          return { icon: "\u2298", title: "Insufficient evidence — abstained", badgeClass: "bad", label: "ABSTAINED" };
-        }
-        if (status === "CONFLICTING_EVIDENCE") {
-          return { icon: "\u26A0", title: "Conflicting evidence detected", badgeClass: "warn", label: "CONFLICTING" };
-        }
-        if (status === "PARTIALLY_SUPPORTED") {
-          return { icon: "\u26A0", title: "Partially supported", badgeClass: "warn", label: "PARTIAL" };
-        }
-        return { icon: "\u2713", title: "Grounded in retrieved evidence", badgeClass: "ok", label: "GROUNDED" };
-      }
-
-      function renderTrials(trials) {
-        const section = document.getElementById("trials-section");
-        const list = document.getElementById("trials-list");
-        if (!trials || trials.length === 0) {
-          section.hidden = true;
-          list.innerHTML = "";
-          return;
-        }
-        section.hidden = false;
-        list.innerHTML = trials.map((t) => {
-          const phases = (t.phases && t.phases.length) ? t.phases.join(", ") : "N/A";
-          const enroll = t.enrollment != null ? `${t.enrollment} enrolled` : "";
-          const metaBits = [phases, t.status, enroll, t.lead_sponsor].filter(Boolean);
-          return `
-            <article class="trial-card">
-              <div class="trial-top">
-                <a class="nct-badge" href="${escapeHtml(t.url || `https://clinicaltrials.gov/study/${t.nct_id}`)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.nct_id)} &#8599;</a>
-                <span class="status-chip">${escapeHtml(phases)}</span>
-                <span class="status-chip">${escapeHtml(t.status || "UNKNOWN")}</span>
-              </div>
-              <div class="trial-title">${escapeHtml(t.title || t.nct_id)}</div>
-              <div class="trial-meta">${escapeHtml(metaBits.join(" \u00B7 "))}</div>
-            </article>
-          `;
-        }).join("");
-      }
-
-      function renderRetrievedPapers() {
-        if (!allPapersList || allPapersList.length === 0) {
-          papersSection.hidden = true;
-          papersTbody.innerHTML = '<tr><td colspan="6">No papers retrieved.</td></tr>';
-          downloadBibBtn.disabled = true;
-          return;
-        }
-        papersSection.hidden = false;
-        downloadBibBtn.disabled = false;
-
-        const filterText = (papersFilterInput.value || "").trim().toLowerCase();
-        const sortBy = papersSortSelect.value || "relevance";
-
-        let filtered = allPapersList.map((p, idx) => ({ p, idx }));
-        if (filterText) {
-          filtered = filtered.filter(({ p }) => {
-            const hay = `${p.pmid || ""} ${p.title || ""} ${p.authors_short || ""} ${p.journal || ""} ${p.year || ""}`.toLowerCase();
-            return hay.includes(filterText);
-          });
-        }
-
-        if (sortBy === "citations") {
-          filtered.sort((a, b) => (b.p.cited_by_count ?? -1) - (a.p.cited_by_count ?? -1) || a.idx - b.idx);
-        } else if (sortBy === "newest") {
-          filtered.sort((a, b) => (b.p.year ?? -1) - (a.p.year ?? -1) || a.idx - b.idx);
-        }
-
-        papersCountNote.textContent = filterText
-          ? `Showing ${filtered.length} of ${allPapersList.length} papers`
-          : `${allPapersList.length} papers`;
-
-        if (filtered.length === 0) {
-          papersTbody.innerHTML = '<tr><td colspan="6">No papers match the current filter.</td></tr>';
-          return;
-        }
-
-        papersTbody.innerHTML = filtered.map(({ p }) => {
-          const pmid = String(p.pmid || "");
-          const isSelected = pmid === activeOffprintPmid;
-          const citedCell = p.cited_by_count != null ? String(p.cited_by_count) : "\u2014";
-          const pdfCell = p.pdf_url
-            ? `<a class="pubmed-ext-link" href="${escapeHtml(p.pdf_url)}" target="_blank" rel="noopener noreferrer" data-pdf-stop>PDF &#8599;</a>`
-            : "\u2014";
-          return `
-            <tr data-paper-pmid="${escapeHtml(pmid)}" class="${isSelected ? "is-selected-row" : ""}">
-              <th scope="row" style="font-family:var(--font-mono);font-size:0.76rem;white-space:nowrap;">${escapeHtml(pmid)}</th>
-              <td>
-                <button type="button" class="paper-row-btn" data-open-paper="${escapeHtml(pmid)}">${escapeHtml(p.title || pmid)}</button>
-                ${p.authors_short ? `<div class="paper-row-authors">${escapeHtml(p.authors_short)}</div>` : ""}
-              </td>
-              <td>${escapeHtml(p.journal || "\u2014")}</td>
-              <td style="font-family:var(--font-mono);font-size:0.78rem;">${p.year != null ? escapeHtml(String(p.year)) : "\u2014"}</td>
-              <td style="font-family:var(--font-mono);font-size:0.78rem;">${escapeHtml(citedCell)}</td>
-              <td style="white-space:nowrap;">${pdfCell}</td>
-            </tr>
-          `;
-        }).join("");
-
-        papersTbody.querySelectorAll("a[data-pdf-stop]").forEach((lnk) => {
-          lnk.addEventListener("click", (ev) => ev.stopPropagation());
-        });
-
-        papersTbody.querySelectorAll("tr[data-paper-pmid]").forEach((row) => {
-          row.addEventListener("click", () => {
-            const pmid = row.dataset.paperPmid;
-            if (pmid) {
-              loadOffprint(pmid, activeHighlightTerms);
-            }
-          });
-        });
-      }
-
-      papersFilterInput.addEventListener("input", renderRetrievedPapers);
-      papersSortSelect.addEventListener("change", renderRetrievedPapers);
-
-      function buildAllPapersBibtex(papers) {
-        const seen = new Set();
-        const entries = [];
-        for (const p of papers) {
-          const pmid = String(p.pmid || "").trim();
-          if (!pmid || seen.has(pmid)) continue;
-          seen.add(pmid);
-          const authorPart = (p.authors_short || "Unknown").replace(/\s+et al\.?$/i, "");
-          const last = (authorPart.split(/[,\s]+/).filter(Boolean).pop() || "pmid").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
-          const yr = p.year ? String(p.year) : "";
-          const key = last ? `${last}${yr}_${pmid}` : `pmid${pmid}`;
-          const lines = [
-            `@article{${key},`,
-            `  author = {${p.authors_short || "Unknown"}},`,
-            `  title = {{${String(p.title || "").replace(/\.$/, "")}}},`,
-          ];
-          if (p.journal) lines.push(`  journal = {${p.journal}},`);
-          if (p.year) lines.push(`  year = {${p.year}},`);
-          lines.push(`  pmid = {${pmid}},`);
-          lines.push(`  url = {https://pubmed.ncbi.nlm.nih.gov/${pmid}/}`);
-          lines.push("}");
-          entries.push(lines.join("\n"));
-        }
-        return entries.join("\n\n");
-      }
-
-      downloadBibBtn.addEventListener("click", () => {
-        if (!allPapersList || allPapersList.length === 0) return;
-        const bib = buildAllPapersBibtex(allPapersList);
-        const blob = new Blob([bib], { type: "application/x-bibtex;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        const slug = (lastSearchedQuery || "scirag").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 32) || "papers";
-        a.href = url;
-        a.download = `scirag_${slug}.bib`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $('downloadBib').addEventListener('click', () => {
+      const result = state.result;
+      if (!result?.all_papers.length) return;
+      const bibValue = value => String(value).replace(/[{}]/g, '\\$&');
+      const entries = result.all_papers.map(paper => {
+        const id = cleanId(paper.pmid);
+        const metadata = result.paper_metadata[id];
+        const fields = {
+          title: paper.title, author: metadata?.authors?.join(' and ') || paper.authors_short,
+          journal: paper.journal, year: paper.year, doi: metadata?.doi, pmid: id,
+          url: /^\d+$/.test(id) ? `https://pubmed.ncbi.nlm.nih.gov/${id}/` : null
+        };
+        const lines = Object.entries(fields).filter(([, value]) => value)
+          .map(([name, value]) => `  ${name} = {${bibValue(value)}}`);
+        return `@article{pmid${id.replace(/[^\w.-]/g, '_')},\n${lines.join(',\n')}\n}`;
       });
+      const url = URL.createObjectURL(new Blob([entries.join('\n\n')], {type: 'application/x-bibtex;charset=utf-8'}));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `scirag_${result.grounded_answer.query.replace(/[^a-z0-9]+/gi, '_').slice(0, 48)}.bib`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    $('savePapers').addEventListener('click', () => {
+      if (state.result) harvest(state.result.grounded_answer.query, state.request.max_live_docs, true);
+    });
 
-      function renderLiveResult(liveData) {
-        currentLiveResponse = liveData;
-        paperMetadataMap = liveData.paper_metadata || {};
-        allPapersList = liveData.all_papers || [];
-        const data = liveData.grounded_answer;
-        lastSearchedQuery = data.query || lastSearchedQuery;
-
-        const banner = document.getElementById("verdict-banner");
-        const iconEl = document.getElementById("verdict-icon");
-        const titleEl = document.getElementById("verdict-title");
-        const subEl = document.getElementById("verdict-sub");
-        const badgeEl = document.getElementById("status-badge");
-        const metricsEl = document.getElementById("brief-metrics");
-        const briefEl = document.getElementById("brief-sentences");
-        const contraBox = document.getElementById("contradictions-box");
-        const tbody = document.getElementById("rank-tbody");
-
-        const vmeta = verdictDisplayMeta(data.status, data.abstained);
-        banner.dataset.status = data.status;
-        iconEl.textContent = vmeta.icon;
-        titleEl.textContent = vmeta.title;
-        subEl.textContent = data.abstained
-          ? (data.verification.abstention_reason || "Out-of-corpus entity or insufficient evidence.")
-          : `${data.verification.nli_backend} \u00B7 Precision ${(data.verification.citation_precision * 100).toFixed(0)}% \u00B7 ${liveData.llm_used}`;
-        badgeEl.textContent = vmeta.label;
-        badgeEl.className = `status-chip ${vmeta.badgeClass}`;
-
-        if (liveData.source_mode !== "local") {
-          const totalMatches = Number(liveData.pubmed_total_count || 0);
-          const indexedCount = Number(liveData.live_docs_ingested || 0);
-          if (totalMatches > 0) {
-            metricsEl.textContent = `PubMed matches: ${totalMatches.toLocaleString()} \u00B7 Indexed: ${indexedCount.toLocaleString()} \u00B7 ${data.latency_ms.toFixed(1)} ms`;
-          } else {
-            metricsEl.textContent = `Live (${indexedCount} docs) \u00B7 ${data.mode} \u00B7 ${data.latency_ms.toFixed(1)} ms`;
-          }
-          if (totalMatches > indexedCount) {
-            fetchAllBtn.hidden = false;
-            fetchAllBtn.disabled = false;
-            fetchAllBtn.textContent = totalMatches <= 1000
-              ? `Fetch all ${totalMatches.toLocaleString()} papers`
-              : `Fetch top 1,000 of ${totalMatches.toLocaleString()}`;
-          } else {
-            fetchAllBtn.hidden = true;
-          }
-          harvestBtn.hidden = !(indexedCount > 0 || allPapersList.length > 0);
-          harvestBtn.disabled = false;
-          harvestBtn.textContent = "Save to local corpus";
-        } else {
-          metricsEl.textContent = `Local corpus \u00B7 ${data.mode} \u00B7 ${data.latency_ms.toFixed(1)} ms`;
-          fetchAllBtn.hidden = true;
-          harvestBtn.hidden = true;
-        }
-
-        copyBibtexBtn.disabled = !(liveData.bibtex && liveData.bibtex.trim());
-        copyMdBtn.disabled = false;
-
-        const terms = extractHighlightTerms(data.query + " " + data.answer);
-        activeHighlightTerms = terms;
-
-        const claims = data.verification.claim_verdicts || [];
-        claimAuditResult.hidden = true;
-        customClaimInput.placeholder = `Paste or edit any claim about ${data.query}...`;
-        if (!data.abstained && claims.length > 0) {
-          const topClean = claims[0].sentence.replace(/\s*\[(?:PMID:)?[^\]]+\]\s*/g, " ").trim();
-          customClaimInput.value = topClean;
-        } else {
-          customClaimInput.value = "";
-        }
-
-        if (data.abstained || claims.length === 0) {
-          briefEl.innerHTML = `
-            <div class="brief-item">
-              <div style="font-family:var(--font-serif);font-size:1.03rem;font-weight:600;color:var(--bad);">
-                &#8856; ${escapeHtml(data.answer)}
-              </div>
-              <div class="brief-reason">
-                ${escapeHtml(data.verification.abstention_reason || "No verified claims could be grounded in retrieved passages.")}
-              </div>
-            </div>
-          `;
-        } else {
-          const pmidFootnotes = [];
-          for (const cv of claims) {
-            const firstCid = (cv.citation_ids || [])[0] || "";
-            const p = stripPmid(firstCid);
-            if (p && !pmidFootnotes.includes(p)) pmidFootnotes.push(p);
-          }
-
-          briefEl.innerHTML = claims.map((cv, idx) => {
-            const firstCid = (cv.citation_ids || [])[0] || "";
-            const pmid = stripPmid(firstCid);
-            const fnNum = pmid ? (pmidFootnotes.indexOf(pmid) + 1) : (idx + 1);
-            const cleanText = cv.sentence.replace(/\s*\[(?:PMID:)?[^\]]+\]\s*/g, " ").trim();
-            const pct = Math.round((cv.entailment_score || cv.nli_entailment || 0) * 100);
-            const chipClass = cv.supported ? "ok" : (cv.nli_label === "contradiction" ? "bad" : "warn");
-            const chipIcon = cv.supported ? "\u2713" : "\u26A0";
-            const meta = paperMetadataMap[pmid] || {};
-            const chipLabel = cv.supported
-              ? `${chipIcon} Supported (${pct}%) \u00B7 PMID ${pmid || "N/A"}`
-              : `${chipIcon} Unverified (${pct}%) \u00B7 PMID ${pmid || "N/A"}`;
-            const citedBadge = meta.cited_by_count != null
-              ? `<span class="status-chip">Cited by ${escapeHtml(String(meta.cited_by_count))}</span>`
-              : "";
-            const pdfBadge = meta.pdf_url
-              ? `<a class="pubmed-ext-link" href="${escapeHtml(meta.pdf_url)}" target="_blank" rel="noopener noreferrer">PDF &#8599;</a>`
-              : "";
-
-            return `
-              <div class="brief-item ${idx === 0 ? "is-selected" : ""}" data-claim-idx="${idx}" data-pmid="${escapeHtml(pmid)}">
-                <button type="button" class="brief-sentence-btn" data-select-pmid="${escapeHtml(pmid)}" data-claim-idx="${idx}" aria-pressed="${idx === 0 ? "true" : "false"}">
-                  ${escapeHtml(cleanText)}<span class="footnote-badge">[${fnNum}]</span>
-                </button>
-                <div class="brief-meta-row">
-                  <div class="brief-badges">
-                    <span class="status-chip ${chipClass}">${escapeHtml(chipLabel)}</span>
-                    ${citedBadge}
-                    ${pdfBadge}
-                  </div>
-                  ${pmid ? `<button type="button" class="btn-secondary" data-open-pmid="${escapeHtml(pmid)}">Open paper [${fnNum}]</button>` : ""}
-                </div>
-                <div class="brief-reason">${escapeHtml(cv.reason)}</div>
-              </div>
-            `;
-          }).join("");
-
-          briefEl.querySelectorAll("[data-select-pmid], [data-open-pmid]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const targetPmid = btn.dataset.selectPmid || btn.dataset.openPmid;
-              const parentItem = btn.closest(".brief-item");
-              briefEl.querySelectorAll(".brief-item").forEach((el) => el.classList.remove("is-selected"));
-              briefEl.querySelectorAll(".brief-sentence-btn").forEach((el) => el.setAttribute("aria-pressed", "false"));
-              if (parentItem) {
-                parentItem.classList.add("is-selected");
-                const sbtn = parentItem.querySelector(".brief-sentence-btn");
-                if (sbtn) sbtn.setAttribute("aria-pressed", "true");
-              }
-              if (targetPmid) {
-                loadOffprint(targetPmid, activeHighlightTerms);
-              }
-            });
-          });
-        }
-
-        if (data.contradictions && data.contradictions.length > 0) {
-          contraBox.innerHTML = data.contradictions.map((c) => `
-            <article class="contradiction-card">
-              <h3>&#9888; Inter-study divergence (${(c.contradiction_score * 100).toFixed(0)}%)</h3>
-              <p style="margin:0.2rem 0;"><strong>PMID:${escapeHtml(c.pmid_a)}:</strong> ${escapeHtml(c.claim_a)}</p>
-              <p style="margin:0.2rem 0;"><strong>PMID:${escapeHtml(c.pmid_b)}:</strong> ${escapeHtml(c.claim_b)}</p>
-            </article>
-          `).join("");
-        } else {
-          contraBox.innerHTML = "";
-        }
-
-        renderTrials(liveData.clinical_trials || []);
-        papersFilterInput.value = "";
-        renderRetrievedPapers();
-
-        const passages = data.retrieved_passages || [];
-        if (passages.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="6">No passages retrieved.</td></tr>';
-        } else {
-          tbody.innerHTML = passages.map((p) => {
-            const pmid = p.chunk.pmid;
-            const bmRank = p.bm25_rank != null ? `#${p.bm25_rank}` : "\u2014";
-            const dRank = p.dense_rank != null ? `#${p.dense_rank}` : "\u2014";
-            const rrfVal = p.rrf_score != null ? p.rrf_score.toFixed(4) : (p.channel_scores.rrf ? p.channel_scores.rrf.toFixed(4) : "\u2014");
-            const rrRank = p.rerank_rank != null ? `#${p.rerank_rank}` : `#${p.rank}`;
-            const delta = p.delta_rank != null ? (p.delta_rank > 0 ? `+${p.delta_rank}` : `${p.delta_rank}`) : "0";
-            const dClass = (p.delta_rank || 0) > 0 ? "ok" : ((p.delta_rank || 0) < 0 ? "warn" : "");
-            const maxsim = p.maxsim_score != null ? p.maxsim_score.toFixed(3) : "\u2014";
-            const tokens = (p.matched_tokens || []).map((t) => `<span class="token-chip">${escapeHtml(t)}</span>`).join("");
-            return `
-              <tr>
-                <th scope="row">
-                  <button type="button" class="btn-secondary" style="font-family:var(--font-mono);font-size:0.74rem;" data-table-pmid="${escapeHtml(pmid)}">${escapeHtml(p.chunk.chunk_id)}</button>
-                  <span class="status-chip" style="margin-inline-start:0.25rem;">${escapeHtml(p.chunk.section)}</span>
-                  <div style="font-weight:400;font-size:0.78rem;color:var(--muted);margin-block-start:0.2rem;">${escapeHtml(p.chunk.title)}</div>
-                </th>
-                <td>${bmRank}</td>
-                <td>${dRank}</td>
-                <td>${rrfVal}</td>
-                <td><strong>${rrRank}</strong> <span class="status-chip ${dClass}">&Delta; ${delta}</span></td>
-                <td><div>${maxsim}</div><div>${tokens}</div></td>
-              </tr>
-            `;
-          }).join("");
-
-          tbody.querySelectorAll("[data-table-pmid]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              loadOffprint(btn.dataset.tablePmid, activeHighlightTerms);
-              document.getElementById("offprint-heading").scrollIntoView({ behavior: "smooth", block: "nearest" });
-            });
-          });
-        }
-
-        const primaryPmid = (data.citations && data.citations[0])
-          ? stripPmid(data.citations[0])
-          : (passages[0] ? passages[0].chunk.pmid : null);
-        if (primaryPmid) {
-          loadOffprint(primaryPmid, terms);
-        }
-
-        liveStatus.textContent = `Query complete: ${data.status} in ${data.latency_ms.toFixed(1)} ms.`;
+    let harvesting = false;
+    async function harvest(query, maxDocs, fromStudio = false) {
+      if (harvesting) return;
+      const id = fromStudio ? 'exportStatus' : 'harvestStatus';
+      if (query.length < 2) { notice(id, 'Enter a PubMed query of at least two characters.', true); return; }
+      harvesting = true;
+      $('harvestBtn').disabled = $('harvestAll').disabled = $('savePapers').disabled = true;
+      notice(id, `Harvesting up to ${fmt(maxDocs)} documents for “${query}”…`);
+      try {
+        const data = await api('/v1/harvest', {query, max_docs: maxDocs, persist_cache: $('persistCache').checked});
+        const report = `“${data.query}” · ${fmt(data.pubmed_total_count)} PubMed matches · ${fmt(data.fetched_docs)} fetched · ${fmt(data.newly_added_docs)} added · ${fmt(data.total_local_documents)} local documents · ${fmt(data.total_local_chunks)} chunks.`;
+        notice('harvestStatus', report);
+        if (fromStudio) notice('exportStatus', report);
+        documentCache.clear();
+        await loadStats();
+      } catch (error) {
+        notice(id, error.message, true);
+      } finally {
+        harvesting = false;
+        $('harvestBtn').disabled = $('harvestAll').disabled = $('savePapers').disabled = false;
       }
+    }
+    $('harvestForm').addEventListener('submit', event => {
+      event.preventDefault();
+      harvest($('harvestQuery').value.trim(), Number($('maxDocs').value));
+    });
+    $('harvestAll').addEventListener('click', () => {
+      const result = state.result;
+      if (result) harvest(result.grounded_answer.query, Math.min(1000, result.pubmed_total_count), true);
+    });
 
-      async function runAudit(overrideQuery, overrideMaxDocs) {
-        const query = (overrideQuery ?? queryInput.value).trim();
-        if (query.length < 2) return;
-        const modeEl = form.querySelector('input[name="mode"]:checked');
-        const mode = modeEl ? modeEl.value : "hybrid_rerank";
-        const enableGate = document.getElementById("gate-toggle").checked;
-        const source = sourceSelect.value || "live";
-        const maxLiveDocs = overrideMaxDocs ?? (Number(depthSelect.value) || 25);
-        const llmProvider = llmProviderSelect.value || "extractive";
-        const llmModel = llmModelInput.value.trim() || null;
-        const apiKey = llmKeyInput.value.trim();
-
-        const headers = { "Content-Type": "application/json" };
-        if (apiKey && (llmProvider === "gemini" || llmProvider === "openai")) {
-          headers["X-LLM-Api-Key"] = apiKey;
-        }
-
-        submitBtn.disabled = true;
-        fetchAllBtn.disabled = true;
-        submitBtn.textContent = source === "live" ? "Fetching\u2026" : "Searching\u2026";
-        try {
-          const resp = await fetch("/v1/live-query", {
-            method: "POST",
-            headers,
-            body: JSON.stringify({
-              query,
-              top_k: 5,
-              mode,
-              enable_gate: enableGate,
-              source,
-              max_live_docs: maxLiveDocs,
-              include_trials: true,
-              llm_provider: llmProvider,
-              llm_model: llmModel,
-            }),
-          });
-          if (!resp.ok) {
-            const err = await resp.json();
-            throw new Error(err.detail || "Request failed");
-          }
-          const data = await resp.json();
-          renderLiveResult(data);
-        } catch (err) {
-          document.getElementById("verdict-title").textContent = "Query error";
-          document.getElementById("verdict-sub").textContent = err.message;
-        } finally {
-          submitBtn.disabled = false;
-          fetchAllBtn.disabled = false;
-          submitBtn.textContent = "Search";
-        }
+    $('loadSample').addEventListener('click', () => {
+      $('ingestFormat').value = 'pubmed_xml';
+      $('rawText').value = [
+        '<PubmedArticleSet>', '  <PubmedArticle>', '    <MedlineCitation>', '      <PMID>SCIRAG-SAMPLE-01</PMID>',
+        '      <Article>', '        <ArticleTitle>Replicate agreement in a reference assay</ArticleTitle>',
+        '        <Abstract><AbstractText Label="RESULTS">The reference assay was repeated in triplicate.</AbstractText></Abstract>',
+        '      </Article>', '    </MedlineCitation>', '  </PubmedArticle>', '</PubmedArticleSet>'
+      ].join('\n');
+    });
+    $('ingestForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      if ($('ingestBtn').disabled) return;
+      $('ingestBtn').disabled = true;
+      notice('ingestStatus', 'Indexing documents…');
+      try {
+        const result = await api('/v1/ingest', {format: $('ingestFormat').value, raw_text: $('rawText').value, replace: false});
+        notice('ingestStatus', `${fmt(result.ingested_documents)} documents ingested · ${fmt(result.ingested_chunks)} chunks indexed · ${fmt(result.total_documents)} local documents · ${fmt(result.total_chunks)} chunks.`);
+        documentCache.clear();
+        await loadStats();
+      } catch (error) {
+        notice('ingestStatus', error.message, true);
+      } finally {
+        $('ingestBtn').disabled = false;
       }
+    });
 
-      fetchAllBtn.addEventListener("click", () => {
-        if (!currentLiveResponse) return;
-        const total = Number(currentLiveResponse.pubmed_total_count || 0);
-        const target = Math.min(1000, total > 0 ? total : 1000);
-        if (target <= 25) depthSelect.value = "25";
-        else if (target <= 100) depthSelect.value = "100";
-        else if (target <= 250) depthSelect.value = "250";
-        else depthSelect.value = "1000";
-        runAudit(lastSearchedQuery || queryInput.value, target);
-      });
-
-      harvestBtn.addEventListener("click", async () => {
-        const q = (lastSearchedQuery || queryInput.value).trim();
-        if (q.length < 2) return;
-        const total = Number((currentLiveResponse && currentLiveResponse.pubmed_total_count) || 0);
-        const indexed = Number((currentLiveResponse && currentLiveResponse.live_docs_ingested) || 0);
-        const maxDocs = Math.min(1000, Math.max(25, total || indexed || Number(depthSelect.value) || 500));
-        harvestBtn.disabled = true;
-        harvestBtn.textContent = "Saving\u2026";
-        try {
-          const resp = await fetch("/v1/harvest", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ query: q, max_docs: maxDocs, persist_cache: true }),
-          });
-          if (!resp.ok) {
-            const err = await resp.json();
-            throw new Error(err.detail || "Harvest failed");
-          }
-          const res = await resp.json();
-          document.getElementById("corpus-pill").textContent = `PubMed Live (37M+) \u00B7 Local: ${res.total_local_documents} docs`;
-          if (localSourceOption) {
-            localSourceOption.textContent = `Local Corpus (${res.total_local_documents})`;
-          }
-          harvestBtn.textContent = `Saved +${res.newly_added_docs} (${res.total_local_documents} local)`;
-        } catch (err) {
-          harvestBtn.textContent = "Save failed";
-          harvestBtn.disabled = false;
-        }
-      });
-
-      async function runClaimVerification() {
-        const claim = customClaimInput.value.trim();
-        if (claim.length < 2) return;
-        verifyClaimBtn.disabled = true;
-        verifyClaimBtn.textContent = "Verifying\u2026";
-        try {
-          const payload = {
-            claim,
-            pmid: activeOffprintPmid || null,
-            query: queryInput.value.trim() || null,
-          };
-          const resp = await fetch("/v1/verify-claim", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
-          if (!resp.ok) {
-            const err = await resp.json();
-            throw new Error(err.detail || "Verification failed");
-          }
-          const res = await resp.json();
-          renderClaimAuditResult(res);
-        } catch (err) {
-          claimAuditResult.hidden = false;
-          claimAuditResult.textContent = "Error: " + err.message;
-        } finally {
-          verifyClaimBtn.disabled = false;
-          verifyClaimBtn.textContent = "Verify claim";
-        }
+    const metricNames = {
+      recall_at_5: 'Recall@5', mrr_at_10: 'MRR@10', ndcg_at_10: 'nDCG@10',
+      abstention_f1: 'Abstention F1', citation_precision: 'Citation precision', mean_latency_ms: 'Latency'
+    };
+    const shortModes = {
+      'BM25-Only': 'BM25', 'PubMedBERT Dense-Only': 'Dense', 'Hybrid RRF': 'Hybrid',
+      'Hybrid RRF + MaxSim + MiniLM': 'Rerank', 'Full Pipeline (+ DeBERTa NLI + Gate)': 'Full'
+    };
+    function chartContents(id, title, rows, graphic) {
+      const host = $(`${id}Chart`);
+      if (!rows.length) { host.innerHTML = '<p class="empty">No observations available.</p>'; return; }
+      host.innerHTML = `${graphic}<div class="bench-readout" role="status"></div>
+        <table class="sr-only"><caption>${esc(title)}</caption><thead><tr><th scope="col">${id === 'domain' ? 'Domain' : 'Ablation mode'}</th><th scope="col">${esc(title)}</th></tr></thead>
+        <tbody>${rows.map(row => `<tr><th scope="row">${esc(row.name)}</th><td>${esc(row.display)}</td></tr>`).join('')}</tbody></table>`;
+      const points = all('.bench-point', host);
+      const readout = host.querySelector('.bench-readout');
+      function select(index) {
+        state.point[id] = index;
+        points.forEach((point, i) => point.setAttribute('aria-pressed', String(i === index)));
+        readout.innerHTML = `<span>${esc(rows[index].name)}</span><strong>${esc(rows[index].display)}</strong>`;
       }
-
-      function renderClaimAuditResult(res) {
-        claimAuditResult.hidden = false;
-        const isSup = res.label === "SUPPORTED";
-        const isCon = res.label === "CONTRADICTED";
-        const icon = isSup ? "\u2713" : (isCon ? "\u2715" : "\u26A0");
-        const chipClass = isSup ? "ok" : (isCon ? "bad" : "warn");
-
-        const matchedChips = (res.matched_identifiers || []).map((id) => `<span class="token-chip matched">&#10003; ${escapeHtml(id)}</span>`).join("");
-        const missingChips = (res.missing_identifiers || []).map((id) => `<span class="token-chip missing">&#10005; ${escapeHtml(id)}</span>`).join("");
-
-        claimAuditResult.innerHTML = `
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;margin-block-end:0.45rem;">
-            <span class="status-chip ${chipClass}">${icon} ${escapeHtml(res.label)}</span>
-            ${res.evidence_pmid ? `<span class="sheet-meta">PMID ${escapeHtml(res.evidence_pmid)}</span>` : ""}
-          </div>
-          <div style="font-weight:600;font-size:0.9rem;margin-block-end:0.4rem;">${escapeHtml(res.verdict_banner)}</div>
-          <div class="nli-meters">
-            <span>Entailment</span>
-            <progress value="${res.nli_entailment}" max="1"></progress>
-            <span>${(res.nli_entailment * 100).toFixed(1)}%</span>
-            <span>Neutral</span>
-            <progress value="${res.nli_neutral}" max="1"></progress>
-            <span>${(res.nli_neutral * 100).toFixed(1)}%</span>
-            <span>Contradiction</span>
-            <progress value="${res.nli_contradiction}" max="1"></progress>
-            <span>${(res.nli_contradiction * 100).toFixed(1)}%</span>
-          </div>
-          <div>${matchedChips}${missingChips}</div>
-          ${res.evidence_text ? `<div style="margin-block-start:0.5rem;font-size:0.8rem;color:var(--muted);"><strong>Excerpt:</strong> ${escapeHtml(res.evidence_text)}</div>` : ""}
-        `;
-
-        if (res.evidence_pmid) {
-          loadOffprint(res.evidence_pmid, extractHighlightTerms(res.claim));
-        }
-      }
-
-      async function copyWithFeedback(btn, text) {
-        if (!text) return;
-        const orig = btn.textContent;
-        try {
-          await navigator.clipboard.writeText(text);
-          btn.textContent = "Copied";
-        } catch (_) {
-          btn.textContent = "Copy failed";
-        }
-        setTimeout(() => { btn.textContent = orig; }, 1400);
-      }
-
-      copyBibtexBtn.addEventListener("click", () => {
-        if (currentLiveResponse && currentLiveResponse.bibtex) {
-          copyWithFeedback(copyBibtexBtn, currentLiveResponse.bibtex);
-        }
-      });
-
-      copyMdBtn.addEventListener("click", () => {
-        if (!currentLiveResponse) return;
-        const g = currentLiveResponse.grounded_answer;
-        const lines = [
-          `## ${g.query}`,
-          "",
-          `**Status:** ${g.status} (${currentLiveResponse.source_mode}, ${currentLiveResponse.llm_used})`,
-          "",
-        ];
-        const claims = (g.verification && g.verification.claim_verdicts) || [];
-        if (claims.length) {
-          for (const cv of claims) {
-            lines.push(`- ${cv.sentence} *(supported=${cv.supported}, entailment=${(cv.entailment_score * 100).toFixed(0)}%)*`);
+      points.forEach((point, i) => {
+        point.addEventListener('pointerenter', () => select(i));
+        point.addEventListener('focus', () => select(i));
+        point.addEventListener('click', () => select(i));
+        point.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault(); select(i); return;
           }
-        } else {
-          lines.push(g.answer);
-        }
-        const trials = currentLiveResponse.clinical_trials || [];
-        if (trials.length) {
-          lines.push("", "### ClinicalTrials.gov");
-          for (const t of trials) {
-            lines.push(`- [${t.nct_id}](${t.url}): ${t.title} (${t.status})`);
-          }
-        }
-        copyWithFeedback(copyMdBtn, lines.join("\n"));
-      });
-
-      document.querySelectorAll(".try-chip").forEach((chip) => {
-        chip.addEventListener("click", () => {
-          document.querySelectorAll(".try-chip").forEach((c) => c.setAttribute("aria-pressed", "false"));
-          chip.setAttribute("aria-pressed", "true");
-          const q = chip.dataset.query || "";
-          queryInput.value = q;
-          claimAuditResult.hidden = true;
-          runAudit(q);
+          const index = arrowIndex(event.key, i, points.length);
+          if (index >= 0) { event.preventDefault(); points[index].focus(); }
         });
       });
+      select(Math.min(state.point[id], rows.length - 1));
+    }
+    function pointAttrs(row) {
+      return `class="bench-point" role="button" tabindex="0" aria-label="${esc(`${row.name}, ${row.display}`)}"`;
+    }
+    function renderDomainChart() {
+      const rows = Object.entries(state.stats.domains).map(([domain, count]) => ({
+        name: domain.replaceAll('_', ' '), count, display: `${fmt(count)} documents`
+      }));
+      const height = 32 * rows.length + 8;
+      const max = Math.max(1, ...rows.map(row => row.count));
+      const marks = rows.map((row, i) => {
+        const y = 4 + i * 32;
+        return `<g ${pointAttrs(row)}>
+          <rect class="hit" x="0%" y="${100 * y / height}%" width="100%" height="${100 * 32 / height}%" rx="4"/>
+          <text x="5" y="${y + 21}">${esc(row.name)}</text><rect x="180" y="${y + 10}" width="244" height="11" rx="2" fill="var(--well)"/>
+          <rect class="data-mark" x="180" y="${y + 10}" width="${244 * row.count / max}" height="11" rx="2"/>
+          <text x="466" y="${y + 21}" text-anchor="end">${fmt(row.count)}</text></g>`;
+      }).join('');
+      chartContents('domain', 'Documents by domain', rows, `<svg class="plot" role="group" aria-label="Local corpus documents by domain" viewBox="0 0 474 ${height}">${marks}</svg>`);
+    }
 
-      queryInput.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter" && ev.isComposing) ev.preventDefault();
-      });
-
-      form.addEventListener("submit", (ev) => {
-        ev.preventDefault();
-        runAudit();
-      });
-
-      verifyClaimBtn.addEventListener("click", runClaimVerification);
-
-      async function loadMetadata() {
-        try {
-          const [statsResp, benchResp] = await Promise.all([
-            fetch("/v1/corpus/stats"),
-            fetch("/v1/benchmark/summary"),
-          ]);
-          if (statsResp.ok) {
-            const s = await statsResp.json();
-            document.getElementById("corpus-pill").textContent = `PubMed Live (37M+) \u00B7 Local: ${s.documents} docs`;
-            if (localSourceOption) {
-              localSourceOption.textContent = `Local Corpus (${s.documents})`;
-            }
-            document.getElementById("backend-pill").textContent = `Dense: ${s.dense_backend} \u00B7 NLI: ${s.nli_backend}`;
-          }
-          if (benchResp.ok) {
-            const rows = await benchResp.json();
-            document.getElementById("ablation-cards").innerHTML = rows.map((r) => `
-              <article class="metric-card">
-                <div class="metric-mode">${escapeHtml(r.mode)}</div>
-                <div class="metric-val">R@5 ${r.recall_at_5.toFixed(3)} &middot; MRR ${r.mrr_at_10.toFixed(3)}</div>
-                <div class="metric-sub">
-                  nDCG@10 ${r.ndcg_at_10.toFixed(3)} &middot; Abs F1 ${r.abstention_f1.toFixed(3)}<br>
-                  CitPrec ${(r.citation_precision * 100).toFixed(1)}% &middot; Halluc ${(r.hallucination_rate * 100).toFixed(1)}%
-                </div>
-              </article>
-            `).join("");
-            document.getElementById("ablation-tbody").innerHTML = rows.map((r) => `
-              <tr>
-                <th scope="row">${escapeHtml(r.mode)}</th>
-                <td>${r.recall_at_5.toFixed(3)}</td>
-                <td>${r.mrr_at_10.toFixed(3)}</td>
-                <td>${r.ndcg_at_10.toFixed(3)}</td>
-                <td>${(r.citation_precision * 100).toFixed(1)}%</td>
-                <td>${(r.hallucination_rate * 100).toFixed(1)}%</td>
-                <td>${r.abstention_f1.toFixed(3)}</td>
-                <td>${r.mean_latency_ms.toFixed(1)} ms</td>
-              </tr>
-            `).join("");
-          }
-        } catch (_) {}
+    function renderBenchmark(id) {
+      if (!state.benchmarks) return;
+      const metric = state.metric[id];
+      const latency = metric === 'mean_latency_ms';
+      const digits = latency ? 1 : 3;
+      const rows = state.benchmarks.map(row => ({
+        name: row.mode, short: shortModes[row.mode] || row.mode, value: row[metric],
+        display: `${row[metric].toFixed(digits)}${latency ? ' ms' : ''}`
+      }));
+      const width = 480, height = 210, left = 38, right = 6, bottom = 177, top = 21;
+      const peak = Math.max(1, ...rows.map(row => row.value));
+      const max = latency ? Math.ceil(peak / 4) * 4 : 1;
+      const slot = (width - left - right) / Math.max(1, rows.length);
+      let grid = '';
+      for (let i = 0; i <= 4; i++) {
+        const y = bottom - (bottom - top) * i / 4;
+        grid += `<line class="chart-grid" x1="${left}" y1="${y}" x2="${width - right}" y2="${y}"/>
+          <text x="${left - 6}" y="${y + 3}" text-anchor="end">${latency ? fmt(max * i / 4) : (i / 4).toFixed(2)}</text>`;
       }
+      const marks = rows.map((row, i) => {
+        const x = left + (i + .5) * slot;
+        const h = (bottom - top) * row.value / max;
+        const y = bottom - h;
+        const bar = Math.min(33, slot * .48);
+        const mark = id === 'retrieval'
+          ? `<rect class="data-mark" x="${x - bar / 2}" y="${y}" width="${bar}" height="${h}" rx="3"/>`
+          : `<rect class="data-mark" x="${x - 2}" y="${y}" width="4" height="${h}"/><circle class="data-mark" cx="${x}" cy="${y}" r="6"/>`;
+        return `<g ${pointAttrs(row)}><rect class="hit" x="${100 * (left + i * slot) / width}%" y="0%" width="${100 * slot / width}%" height="100%" rx="6"/>
+          ${mark}<text x="${x}" y="${y - 9}" text-anchor="middle">${row.value.toFixed(latency ? 1 : 2)}</text>
+          <text x="${x}" y="${bottom + 21}" text-anchor="middle">${esc(row.short)}</text></g>`;
+      }).join('');
+      chartContents(id, metricNames[metric], rows, `<svg class="plot" viewBox="0 0 ${width} ${height}" role="group" aria-label="${esc(metricNames[metric])} by ablation mode">${grid}${marks}</svg>`);
+    }
+    let benchmarkPending = false;
+    async function loadBenchmarks() {
+      if (state.benchmarks || benchmarkPending) return;
+      benchmarkPending = true;
+      try {
+        state.benchmarks = await api('/v1/benchmark/summary');
+        const first = state.benchmarks[0];
+        $('benchStats').textContent = first ? `${fmt(first.total_queries)} queries · ${fmt(first.answerable_queries)} answerable · ${fmt(first.unanswerable_queries)} unanswerable` : '';
+        for (const id of ['retrieval', 'grounding']) {
+          state.point[id] = Math.max(0, state.benchmarks.findIndex(row => row.mode.startsWith('Full Pipeline')));
+          renderBenchmark(id);
+        }
+      } catch (error) {
+        state.benchmarks = null;
+        for (const id of ['retrievalChart', 'groundingChart']) $(id).innerHTML = `<p class="empty">Benchmark summary unavailable. ${esc(error.message)}</p><button class="btn" data-retry-bench>Retry</button>`;
+      } finally {
+        benchmarkPending = false;
+      }
+    }
+    $('benchmarks').addEventListener('click', event => {
+      if (event.target.closest('[data-retry-bench]')) { loadBenchmarks(); return; }
+      const button = event.target.closest('[data-metric]');
+      if (!button) return;
+      const parent = button.closest('[data-chart]');
+      for (const item of all('button', parent)) item.setAttribute('aria-pressed', String(item === button));
+      state.metric[parent.dataset.chart] = button.dataset.metric;
+      renderBenchmark(parent.dataset.chart);
+    });
 
-      loadMetadata();
-      loadOffprint("36849494", activeHighlightTerms);
-    })();
+    loadHealth();
+    loadStats();
+    runQuery();
   </script>
 </body>
 </html>
