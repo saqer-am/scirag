@@ -1,8 +1,26 @@
 # SciRAG v2.0
 
-**Neural Biomedical Retrieval-Augmented Generation with `PubMedBERT`, `ColBERT` Token `MaxSim`, `MiniLM` Cross-Encoder Reranking, `DeBERTa-v3` NLI Verification, Inter-Study Contradiction Detection, and Conformal Abstention.**
+**Biomedical Neural RAG & NLI Claim Verification Studio**
 
-`scirag` is a flagship biomedical RAG engine and citation-audit workbench grounded on **512 real peer-reviewed PubMed articles** (`1,522` section-tagged chunks across 8 clinical and structural biology domains). It combines exact biomedical identifier preservation (`TCMDC-135051`, `PfCLK3`, `EGFR C797S`, `CYP2C19*2`, `HLA-B*57:01`, `DPYD*2A`, `rs4149056`, `NCT02296125`) with GPU-accelerated neural retrieval and NLI verification—plus a precomputed FP16 sharded + Ridge semantic bridge so CPU-only CI environments run cleanly with zero PyTorch/Transformers requirement.
+[![CI](https://img.shields.io/badge/CI-61%20pytest-146c53?style=flat-square)](#installation--quickstart)
+[![Retrieval](https://img.shields.io/badge/Retrieval-PubMedBERT%20%2B%20ColBERT%20MaxSim%20%2B%20MiniLM-2b4ca8?style=flat-square)](#key-capabilities)
+[![Verification](https://img.shields.io/badge/NLI-DeBERTa--v3%20%2B%20Abstention%20Gate-4c45ad?style=flat-square)](#key-capabilities)
+[![License: MIT](https://img.shields.io/badge/License-MIT-1e293b?style=flat-square)](./LICENSE)
+
+`scirag` combines live multi-batch **NCBI PubMed (`WebEnv`)**, **Europe PMC**, and **ClinicalTrials.gov v2** retrieval with a reproducible **512-article real PubMed benchmark** (`1,522` section-tagged chunks across 8 clinical and structural biology domains). It preserves exact biomedical identifiers (`TCMDC-135051`, `PfCLK3`, `EGFR C797S`, `CYP2C19*2`, `HLA-B*57:01`, `DPYD*2A`, `rs4149056`, `NCT02296125`) through neural retrieval, cross-encoder reranking, and `DeBERTa-v3` atomic-claim verification, with a precomputed FP16 sharded + Ridge bridge so CPU-only environments run cleanly without GPU dependencies.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/studio-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="./docs/assets/studio-light.png">
+  <img alt="SciRAG v2.0 Biomedical Evidence Studio" src="./docs/assets/studio-dark.png" width="100%">
+</picture>
+
+<details>
+<summary>Interactive Benchmarks Workspace Preview (100-Query 5-Mode Ablation)</summary>
+
+![SciRAG v2.0 — Interactive Benchmarks Workspace](./docs/assets/benchmarks-dark.png)
+
+</details>
 
 ---
 
