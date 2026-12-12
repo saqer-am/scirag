@@ -211,7 +211,7 @@ class ContradictionPair(BaseModel):
 
 
 class VerificationVerdict(BaseModel):
-    """Document-level verification summary, contradiction alerts, and conformal abstention decision."""
+    """Document-level verification summary, contradiction alerts and abstention decision."""
 
     status: Literal["GROUNDED", "PARTIALLY_SUPPORTED", "CONFLICTING_EVIDENCE", "INSUFFICIENT_EVIDENCE"]
     abstained: bool

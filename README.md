@@ -2,7 +2,7 @@
 
 **Biomedical Neural RAG & NLI Claim Verification Studio**
 
-[![CI](https://img.shields.io/badge/CI-61%20pytest-146c53?style=flat-square)](#installation--quickstart)
+[![CI](https://github.com/saqer-am/scirag/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/saqer-am/scirag/actions/workflows/ci.yml)
 [![Retrieval](https://img.shields.io/badge/Retrieval-PubMedBERT%20%2B%20ColBERT%20MaxSim%20%2B%20MiniLM-2b4ca8?style=flat-square)](#key-capabilities)
 [![Verification](https://img.shields.io/badge/NLI-DeBERTa--v3%20%2B%20Abstention%20Gate-4c45ad?style=flat-square)](#key-capabilities)
 [![License: MIT](https://img.shields.io/badge/License-MIT-1e293b?style=flat-square)](./LICENSE)
@@ -36,11 +36,12 @@ flowchart LR
     BM25 --> RRF["Stage 2: Weighted Reciprocal Rank Fusion"]
     Dense --> RRF
     RRF --> Rerank["Stage 3: ColBERT MaxSim + MiniLM Cross-Encoder"]
-    Rerank --> Gate{"Mondrian / Conformal Abstention Gate"}
-    Gate -- "Out-of-Corpus / Low Coverage" --> Abstain["INSUFFICIENT_EVIDENCE"]
-    Gate -- "Verified Context" --> Gen["Citation-Constrained Synthesizer"]
-    Gen --> NLI["DeBERTa-v3 Atomic Claim NLI + Inter-Study Contradiction Detector"]
-    NLI --> Out["GroundedAnswer + Audit Trail + Workbench UI"]
+    Rerank --> Gen["Citation-Constrained Synthesizer"]
+    Gen --> Gate{"Threshold-calibrated abstention gate"}
+    Gate -- "Missing evidence or low coverage" --> Abstain["INSUFFICIENT_EVIDENCE"]
+    Gate -- "Evidence checks pass" --> NLI["Atomic claim NLI + inter-study contradiction detection"]
+    NLI -- "No supported claims" --> Abstain
+    NLI -- "Supported claims" --> Out["GroundedAnswer + Audit Trail + Workbench UI"]
 ```
 
 ---
@@ -78,7 +79,7 @@ See raw measured metrics in [benchmarks/latest_ablation.json](benchmarks/latest_
 - **DeBERTa-v3 NLI & Contradiction Verifier (`scirag.nli_verifier`, `scirag.verifier`)**:
   - Splits claims into atomic clauses and scores `(premise_window, clause)` via `cross-encoder/nli-deberta-v3-small` (`P_entailment`, `P_neutral`, `P_contradiction`) alongside strict bio-identifier and numeric verification.
   - **Inter-Study Contradiction Detection**: Evaluates distinct cited PMIDs on overlapping clinical/experimental topics and emits `CONFLICTING_EVIDENCE` with side-by-side PMID claims when studies diverge.
-  - **Conformal Abstention Gate**: Cleanly refuses out-of-corpus identifiers, non-indexed drugs/diseases, and low-coverage traps with `INSUFFICIENT_EVIDENCE`.
+  - **Threshold-calibrated abstention gate** checks up to ten retrieved passages for the query's biomedical identifiers, drug and disease terms, and specific clinical premises. By default, at least 25% of salient query terms must match. The minimum falls to 15% when the leading passage has dense similarity of at least 0.65. Reranked results also require a top score of at least 0.24. Failed checks or zero supported claims produce `INSUFFICIENT_EVIDENCE`. These thresholds are configurable heuristics with no statistical coverage guarantee.
 - **Interactive Biomedical Evidence & Citation Audit Workbench (`src/scirag/web/index.html`, `scirag.api`)**:
   - Responsive light/dark UI served at `GET /` with one-click showcase presets, live rank-shift attribution table, sentence-level NLI probability meters, clickable PubMed links, and embedded 5-mode ablation summary cards.
 
@@ -90,6 +91,8 @@ See raw measured metrics in [benchmarks/latest_ablation.json](benchmarks/latest_
 pip install -e ".[dev]"
 ```
 
+For a wheel installation, set `SCIRAG_HOME` to the directory containing `data/` and `benchmarks/`. The API and CLI look for `data/pubmed_real_corpus.jsonl.gz` there, then in the working directory, then in the source checkout. The Docker image sets `SCIRAG_HOME=/app`.
+
 ### Launch the Evidence Audit Workbench UI & API
 
 ```bash
@@ -98,10 +101,11 @@ uvicorn scirag.api:app --host 0.0.0.0 --port 8000
 
 Open `http://localhost:8000/` in a browser for the interactive Workbench UI, or query REST endpoints directly:
 - `GET /` — Interactive Biomedical Evidence & Citation Audit Workbench
-- `GET /healthz` — Service status, document/chunk counts, active Dense & NLI backends
+- `GET /healthz` — Service status, `corpus_loaded`, document and chunk counts, and the active `dense_backend`, `rerank_backend` and `nli_backend`
 - `GET /v1/corpus/stats` — Domain breakdown and corpus year range
 - `GET /v1/benchmark/summary` — 5-mode ablation benchmark summary
 - `POST /v1/query` — Grounded QA + rank-shift attribution + NLI audit
+- `POST /v1/verify-claim` — Retrieve local evidence using the claim text or restrict the audit to a supplied PMID
 - `POST /v1/ingest` — Dynamic PubMed XML / Europe PMC XML / Markdown / JSONL ingestion
 - `GET /v1/evaluate` — Live 5-mode ablation execution
 
@@ -111,7 +115,7 @@ Open `http://localhost:8000/` in a browser for the interactive Workbench UI, or 
 # Ask a grounded question with full JSON audit output
 scirag ask "Which EGFR C797S mutation causes resistance to first-line osimertinib in FLAURA NCT02296125?" --json
 
-# Test conformal abstention on an adversarial trap
+# Check abstention for an identifier missing from the corpus
 scirag ask "What is the biochemical IC50 of XZ-9901 against PfCLK3?"
 
 # Run the 5-mode ablation suite on the 100-QA real PubMed benchmark
@@ -147,8 +151,12 @@ docker run -p 8000:8000 scirag:2.0.0
 pytest -q
 ```
 
-All 50 unit and integration tests run cleanly in both CPU-only CI (`miniconda3`) and GPU-accelerated PyTorch/Transformers environments (`RTX 5070 Ti`).
+The 69 unit and integration tests cover ingestion, retrieval, claim verification, API and CLI behaviour, and the 100-query ablation benchmark. The suite runs without a GPU.
 
 ## License
 
 MIT License — see [LICENSE](LICENSE).
+
+---
+
+[github.com/saqer-am](https://github.com/saqer-am)

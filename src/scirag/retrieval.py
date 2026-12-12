@@ -23,6 +23,7 @@ from scirag.neural_retrieval import (
     get_pubmedbert_embedder,
     load_precomputed_embeddings,
 )
+from scirag.paths import resolve_data_dir
 from scirag.schemas import DocumentChunk, RetrievedPassage
 from scirag.tokenizer import extract_bio_identifiers, tokenize_biomedical
 
@@ -144,7 +145,7 @@ class DenseVectorIndex:
         self.embedder = embedder
         self.random_state = random_state
         self.use_neural = use_neural
-        self.data_dir = Path(data_dir) if data_dir is not None else Path(__file__).resolve().parents[2] / "data"
+        self.data_dir = resolve_data_dir(data_dir)
         self.chunks: list[DocumentChunk] = []
         self._word_vec: TfidfVectorizer | None = None
         self._char_vec: TfidfVectorizer | None = None
@@ -185,7 +186,9 @@ class DenseVectorIndex:
                 self._neural_embedder = neural
                 self._ridge_bridge = bridge
 
-                if use_precomputed:
+                # Stored vectors are usable only with a matching query encoder.
+                query_encoder = neural if neural is not None else bridge
+                if use_precomputed and query_encoder is not None:
                     dim = len(next(iter(emb_map.values())))
                     mat = np.zeros((len(self.chunks), dim), dtype=np.float32)
                     missing_indices: list[int] = []
@@ -197,12 +200,7 @@ class DenseVectorIndex:
                             missing_indices.append(idx)
                             missing_texts.append(texts[idx])
                     if missing_indices:
-                        if neural is not None:
-                            new_vecs = neural.encode(missing_texts)
-                        elif bridge is not None:
-                            new_vecs = bridge.encode(missing_texts)
-                        else:
-                            new_vecs = np.ones((len(missing_indices), dim), dtype=np.float32)
+                        new_vecs = query_encoder.encode(missing_texts)
                         for i_pos, chunk_idx in enumerate(missing_indices):
                             mat[chunk_idx] = new_vecs[i_pos]
                     self._doc_matrix = normalize(mat, norm="l2", axis=1).astype(np.float32)
@@ -386,6 +384,13 @@ class CrossEncoderReranker:
             else:
                 self._token_embedder = get_pubmedbert_embedder()
         return self._cross_encoder, self._token_embedder
+
+    @property
+    def active_backend(self) -> str:
+        """Identify the actual MaxSim implementation and optional cross-encoder."""
+        cross_encoder, token_embedder = self._ensure_neural()
+        maxsim = "pubmedbert-maxsim" if token_embedder is not None else "lexical-maxsim"
+        return f"minilm+{maxsim}" if cross_encoder is not None else maxsim
 
     @staticmethod
     def _ordered_bigram_overlap(q_tokens: list[str], doc_tokens: list[str]) -> float:

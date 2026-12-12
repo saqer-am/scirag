@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import gzip
 import json
+import logging
 import os
 import re
 import time
+import zlib
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -68,7 +70,8 @@ from scirag.live_apis import (
     format_bibtex,
     optional_llm_summarize,
 )
-from scirag.nli_verifier import decompose_atomic_clauses, get_deberta_nli_scorer, heuristic_nli_probs
+from scirag.nli_verifier import decompose_atomic_clauses, heuristic_nli_probs
+from scirag.paths import CORPUS_PATH, resolve_resource_root
 from scirag.pipeline import SciRAGPipeline
 from scirag.retrieval import HybridRetriever
 from scirag.schemas import (
@@ -82,6 +85,8 @@ from scirag.schemas import (
 )
 from scirag.tokenizer import extract_bio_identifiers, tokenize_biomedical
 from scirag.verifier import _SENT_WINDOW_RE, _extract_numbers, _normalize_id
+
+logger = logging.getLogger(__name__)
 
 
 class QueryRequest(BaseModel):
@@ -164,7 +169,7 @@ class DocumentDetailResponse(BaseModel):
 class ClaimAuditRequest(BaseModel):
     claim: str = Field(..., min_length=2)
     pmid: str | None = None
-    query: str | None = None
+    query: str | None = Field(default=None, description="Legacy field. Retrieval uses the claim itself.")
 
 
 class ClaimAuditResponse(BaseModel):
@@ -289,8 +294,7 @@ def _audit_single_claim(
     else:
         if not pipe.chunks:
             raise HTTPException(status_code=400, detail="Corpus index is empty; ingest documents first.")
-        search_query = (req.query or claim).strip()
-        passages = pipe.retriever.retrieve(search_query, top_k=5, mode="hybrid_rerank")
+        passages = pipe.retriever.retrieve(claim, top_k=5, mode="hybrid_rerank")
         candidate_chunks = [p.chunk for p in passages]
 
     if not candidate_chunks:
@@ -309,7 +313,7 @@ def _audit_single_claim(
         )
 
     clauses = decompose_atomic_clauses(claim) or [claim]
-    nli_scorer = get_deberta_nli_scorer()
+    nli_scorer = pipe.verifier._get_nli_scorer()
     backend_tag = "DeBERTa-v3 NLI" if nli_scorer is not None else "Biomedical NLI"
 
     all_premises: list[tuple[int, str]] = []
@@ -452,32 +456,28 @@ def _audit_single_claim(
     )
 
 
-def _repo_root() -> Path:
-    return Path(__file__).resolve().parents[2]
-
-
 def _default_corpus_path() -> Path | None:
     env_path = os.environ.get("SCIRAG_CORPUS_PATH")
-    if env_path and Path(env_path).exists():
+    if env_path and Path(env_path).is_file():
         return Path(env_path)
-    rel = _repo_root() / "data" / "pubmed_real_corpus.jsonl.gz"
-    return rel if rel.exists() else None
+    rel = resolve_resource_root() / CORPUS_PATH
+    return rel if rel.is_file() else None
 
 
 def _default_qa_path() -> Path | None:
     env_path = os.environ.get("SCIRAG_QA_PATH")
-    if env_path and Path(env_path).exists():
+    if env_path and Path(env_path).is_file():
         return Path(env_path)
-    rel = _repo_root() / "data" / "benchmark_qa_100.jsonl"
-    return rel if rel.exists() else None
+    rel = resolve_resource_root() / "data" / "benchmark_qa_100.jsonl"
+    return rel if rel.is_file() else None
 
 
 def _default_ablation_json_path() -> Path:
-    return _repo_root() / "benchmarks" / "latest_ablation.json"
+    return resolve_resource_root() / "benchmarks" / "latest_ablation.json"
 
 
 def _default_harvest_cache_path() -> Path:
-    return _repo_root() / ".cache" / "harvested_pubmed.jsonl.gz"
+    return resolve_resource_root() / ".cache" / "harvested_pubmed.jsonl.gz"
 
 
 def _workbench_html_path() -> Path:
@@ -511,13 +511,18 @@ def _build_paper_summary(doc: DocumentRecord, meta: dict[str, Any]) -> dict[str,
     }
 
 
+def _load_harvest_cache(cache_path: Path) -> list[DocumentRecord]:
+    if not cache_path.is_file():
+        return []
+    try:
+        return ingest_file(cache_path)
+    except (OSError, EOFError, zlib.error, ValueError, TypeError, AttributeError) as exc:
+        logger.warning("Ignoring unreadable harvest cache %s (%s)", cache_path, type(exc).__name__)
+        return []
+
+
 def _persist_harvest_cache(cache_path: Path, new_docs: Sequence[DocumentRecord]) -> None:
-    existing: list[DocumentRecord] = []
-    if cache_path.exists():
-        try:
-            existing = ingest_file(cache_path)
-        except Exception:
-            existing = []
+    existing = _load_harvest_cache(cache_path)
     by_pmid: dict[str, DocumentRecord] = {}
     order: list[str] = []
     for doc in list(existing) + list(new_docs):
@@ -596,7 +601,6 @@ def _run_verified_query(
     llm_model: str | None,
     api_key: str | None,
 ) -> tuple[GroundedAnswer, str]:
-    nli_backend = "deberta-v3-small" if get_deberta_nli_scorer() is not None else "biomedical-nli-fallback"
     if not active_pipe.chunks:
         empty_verdict = VerificationVerdict(
             status="INSUFFICIENT_EVIDENCE",
@@ -607,7 +611,7 @@ def _run_verified_query(
             hallucination_rate=0.0,
             top_passage_confidence=0.0,
             contradictions=[],
-            nli_backend=nli_backend,
+            nli_backend=active_pipe.verifier.nli_backend,
         )
         return (
             GroundedAnswer(
@@ -682,6 +686,17 @@ def _run_verified_query(
     return grounded, llm_label
 
 
+def _index_status(pipe: SciRAGPipeline) -> dict[str, object]:
+    return {
+        "corpus_loaded": bool(pipe.chunks),
+        "documents": len(pipe.documents),
+        "chunks": len(pipe.chunks),
+        "dense_backend": pipe.retriever.dense._active_backend,
+        "rerank_backend": pipe.retriever.reranker.active_backend,
+        "nli_backend": pipe.verifier.nli_backend,
+    }
+
+
 def create_app(pipeline: SciRAGPipeline | None = None) -> FastAPI:
     """Create a FastAPI application backed by a SciRAGPipeline instance."""
     app = FastAPI(
@@ -693,18 +708,10 @@ def create_app(pipeline: SciRAGPipeline | None = None) -> FastAPI:
     if pipeline is None:
         corpus = _default_corpus_path()
         pipeline = SciRAGPipeline.from_corpus([corpus]) if corpus is not None else SciRAGPipeline()
-        harvest_cache = _default_harvest_cache_path()
-        if (
-            harvest_cache.exists()
-            and not os.environ.get("PYTEST_CURRENT_TEST")
-            and os.environ.get("SCIRAG_LOAD_HARVEST_CACHE", "1") != "0"
-        ):
-            try:
-                cached_docs = ingest_file(harvest_cache)
-                if cached_docs:
-                    pipeline.add_documents(cached_docs, replace=False)
-            except Exception:
-                pass
+        if os.environ.get("SCIRAG_LOAD_HARVEST_CACHE", "1") != "0":
+            cached_docs = _load_harvest_cache(_default_harvest_cache_path())
+            if cached_docs:
+                pipeline.add_documents(cached_docs, replace=False)
     app.state.pipeline = pipeline
     app.state.live_doc_cache: dict[str, DocumentRecord] = {}
     app.state.live_meta_cache: dict[str, dict[str, Any]] = {}
@@ -719,14 +726,10 @@ def create_app(pipeline: SciRAGPipeline | None = None) -> FastAPI:
     @app.get("/healthz")
     def healthz() -> dict[str, object]:
         pipe: SciRAGPipeline = app.state.pipeline
-        nli_backend = "deberta-v3-small" if get_deberta_nli_scorer() is not None else "biomedical-nli-fallback"
         return {
             "status": "ok",
             "version": "2.0.0",
-            "documents": len(pipe.documents),
-            "chunks": len(pipe.chunks),
-            "dense_backend": pipe.retriever.dense._active_backend,
-            "nli_backend": nli_backend,
+            **_index_status(pipe),
         }
 
     @app.get("/v1/corpus/stats")
@@ -734,15 +737,11 @@ def create_app(pipeline: SciRAGPipeline | None = None) -> FastAPI:
         pipe: SciRAGPipeline = app.state.pipeline
         domains = Counter(d.domain or "untagged" for d in pipe.documents)
         years = [d.year for d in pipe.documents if d.year is not None]
-        nli_backend = "deberta-v3-small" if get_deberta_nli_scorer() is not None else "biomedical-nli-fallback"
         return {
-            "documents": len(pipe.documents),
-            "chunks": len(pipe.chunks),
+            **_index_status(pipe),
             "domains": dict(sorted(domains.items(), key=lambda kv: (-kv[1], kv[0]))),
             "year_min": min(years) if years else None,
             "year_max": max(years) if years else None,
-            "dense_backend": pipe.retriever.dense._active_backend,
-            "nli_backend": nli_backend,
         }
 
     @app.get("/v1/benchmark/summary", response_model=list[EvalReport])

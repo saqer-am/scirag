@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from scirag import api, cli
 from scirag.api import ClaimAuditRequest, HAS_FASTAPI, HTTPException, IngestRequest, QueryRequest, create_app
 from scirag.cli import main as cli_main
 from scirag.eval_harness import run_ablation_suite
 from scirag.neural_retrieval import transformers_available
+from scirag.paths import resolve_resource_root
 from scirag.pipeline import SciRAGPipeline
+from scirag.retrieval import DenseVectorIndex, HybridRetriever
+from scirag.verifier import CitationVerifier
 
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS_PATH = ROOT / "data" / "pubmed_real_corpus.jsonl.gz"
@@ -89,6 +94,7 @@ def test_workbench_ui_and_v2_metadata_endpoints() -> None:
     assert 'name="color-scheme"' in ui.text
     assert "<search>" in ui.text
     assert 'role="region"' in ui.text
+    assert "backend-pill" in ui.text
 
     stats = client.get("/v1/corpus/stats")
     assert stats.status_code == 200
@@ -100,6 +106,89 @@ def test_workbench_ui_and_v2_metadata_endpoints() -> None:
     assert summary.status_code == 200
     rows = summary.json()
     assert len(rows) == 5
+
+
+def test_resource_root_precedence_for_api_cli_and_index(tmp_path: Path, monkeypatch) -> None:
+    home, launch = tmp_path / "resources", tmp_path / "launch"
+    for root in (home, launch):
+        data = root / "data"
+        data.mkdir(parents=True)
+        (data / CORPUS_PATH.name).write_bytes(gzip.compress(b'{"pmid":"42","title":"Test","abstract":"Local evidence."}'))
+        (data / QA_PATH.name).touch()
+
+    monkeypatch.chdir(launch)
+    monkeypatch.setenv("SCIRAG_HOME", str(home))
+    monkeypatch.delenv("SCIRAG_CORPUS_PATH", raising=False)
+    monkeypatch.delenv("SCIRAG_QA_PATH", raising=False)
+    assert resolve_resource_root() == home
+    assert cli._default_data_paths() == (home / "data" / CORPUS_PATH.name, home / "data" / QA_PATH.name)
+    assert (api._default_corpus_path(), api._default_qa_path()) == cli._default_data_paths()
+    assert api._default_ablation_json_path() == home / "benchmarks" / "latest_ablation.json"
+    assert cli.build_parser().parse_args(["benchmark"]).out_dir == home / "benchmarks"
+    assert DenseVectorIndex().data_dir == home / "data"
+    assert DenseVectorIndex(data_dir=launch).data_dir == launch
+    assert create_app().state.pipeline.documents[0].pmid == "42"
+
+    monkeypatch.setenv("SCIRAG_HOME", str(tmp_path / "missing"))
+    assert resolve_resource_root() == launch
+    monkeypatch.chdir(tmp_path)
+    assert resolve_resource_root() == ROOT
+
+
+def test_corrupt_harvest_cache_leaves_base_corpus_available(tmp_path: Path, monkeypatch, caplog) -> None:
+    cache = tmp_path / "harvested_pubmed.jsonl.gz"
+    cache.write_bytes(b"invalid gzip")
+    monkeypatch.setattr(api, "_default_harvest_cache_path", lambda: cache)
+    monkeypatch.setattr(api, "_default_corpus_path", lambda: CORPUS_PATH)
+    monkeypatch.setenv("SCIRAG_LOAD_HARVEST_CACHE", "1")
+    app = create_app()
+    assert app.state.pipeline.chunks
+    assert "Ignoring unreadable harvest cache" in caplog.text
+    assert cache.name in caplog.text
+    new_docs = app.state.pipeline.documents[:1]
+    api._persist_harvest_cache(cache, new_docs)
+    assert api._load_harvest_cache(cache)[0].pmid == new_docs[0].pmid
+
+
+def test_health_tracks_local_index_and_selected_backends(monkeypatch) -> None:
+    pipe = SciRAGPipeline(
+        retriever=HybridRetriever(use_neural="never"),
+        verifier=CitationVerifier(use_neural_nli=False),
+    )
+    client = _AppClient(create_app(pipe))
+    assert client.get("/healthz").json()["corpus_loaded"] is False
+    client.post("/v1/ingest", json={"format": "markdown", "raw_text": "# Trial\nResults of the study."})
+    for endpoint in ("/healthz", "/v1/corpus/stats"):
+        info = client.get(endpoint).json()
+        assert info["corpus_loaded"] is True
+        assert info["dense_backend"] == "lsa"
+        assert info["rerank_backend"] == "lexical-maxsim"
+        assert info["nli_backend"] == "biomedical-nli-fallback"
+
+    monkeypatch.setattr(pipe.retriever.reranker, "_ensure_neural", lambda: (object(), object()))
+    monkeypatch.setattr(pipe.verifier, "_get_nli_scorer", lambda: object())
+    info = client.get("/healthz").json()
+    assert info["rerank_backend"] == "minilm+pubmedbert-maxsim"
+    assert info["nli_backend"] == "deberta-v3-small"
+
+
+def test_standalone_claim_retrieves_claim_even_with_stale_query(monkeypatch) -> None:
+    pipe = SciRAGPipeline.from_corpus([CORPUS_PATH])
+    client = _AppClient(create_app(pipe))
+    claim = "Chloroacetamide 4 shows nanomolar potency and covalent inhibition against PfCLK3 targeting Cys368."
+    searches = []
+    retrieve = pipe.retriever.retrieve
+
+    def capture(query, **kwargs):
+        searches.append(query)
+        return retrieve(query, **kwargs)
+
+    monkeypatch.setattr(pipe.retriever, "retrieve", capture)
+    for extra in ({}, {"query": "FLAURA osimertinib C797S"}):
+        response = client.post("/v1/verify-claim", json={"claim": claim, **extra})
+        assert response.status_code == 200
+        assert response.json()["evidence_pmid"] == "39441986"
+    assert searches == [claim, claim]
 
 
 def test_fastapi_health_query_and_abstention() -> None:

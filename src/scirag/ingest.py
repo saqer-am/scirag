@@ -6,6 +6,7 @@ import gzip
 import json
 import re
 import xml.etree.ElementTree as ET
+from hashlib import sha256
 from pathlib import Path
 from typing import Iterable
 
@@ -334,10 +335,12 @@ def parse_europepmc_xml(xml_text: str) -> list[DocumentRecord]:
     return records
 
 
-def parse_markdown(md_text: str, default_id: str = "DOC1") -> DocumentRecord:
-    """Parse a structured Markdown document with optional metadata lines and section headings."""
+def parse_markdown(
+    md_text: str, default_id: str | None = None, *, default_title: str | None = None
+) -> DocumentRecord:
+    """Use the Markdown PMID, an explicit fallback ID, or a stable hash of the document."""
     lines = md_text.splitlines()
-    title = default_id
+    title = ""
     pmid = default_id
     doi: str | None = None
     sections: dict[str, str] = {}
@@ -353,11 +356,11 @@ def parse_markdown(md_text: str, default_id: str = "DOC1") -> DocumentRecord:
 
     for line in lines:
         stripped = line.strip()
-        if stripped.startswith("# ") and title == default_id:
+        if stripped.startswith("# ") and not title:
             title = stripped[2:].strip()
             continue
         if stripped.lower().startswith("pmid:"):
-            pmid = stripped.split(":", 1)[1].strip()
+            pmid = stripped.split(":", 1)[1].strip() or pmid
             continue
         if stripped.lower().startswith("doi:"):
             doi = stripped.split(":", 1)[1].strip()
@@ -369,11 +372,15 @@ def parse_markdown(md_text: str, default_id: str = "DOC1") -> DocumentRecord:
         buf.append(line)
     _flush()
 
+    if not pmid:
+        # Match the universal newlines used when reading Markdown files from disk.
+        content = md_text.replace("\r\n", "\n").replace("\r", "\n")
+        pmid = f"DOC_{sha256(content.encode('utf-8')).hexdigest()[:8]}"
     abstract = sections.get("ABSTRACT", "")
     return DocumentRecord(
         pmid=pmid,
         doi=doi,
-        title=title,
+        title=title or default_title or default_id or pmid,
         abstract=abstract,
         sections=sections,
         source="markdown",
@@ -425,7 +432,7 @@ def ingest_file(path: str | Path) -> list[DocumentRecord]:
     if suffix == ".jsonl":
         return parse_jsonl(content)
     if suffix == ".md":
-        return [parse_markdown(content, default_id=file_path.stem)]
+        return [parse_markdown(content, default_title=file_path.stem)]
     if suffix == ".xml":
         if "<PubmedArticle" in content:
             return parse_pubmed_xml(content)

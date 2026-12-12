@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+from copy import copy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
@@ -112,56 +113,55 @@ def evaluate_mode(
     tp = fp = fn = 0
 
     cat_stats: dict[str, dict[str, list[float]]] = {}
-    prev_nli_flag = pipeline.verifier.use_neural_nli
-    pipeline.verifier.use_neural_nli = config.use_neural_nli
+    # Keep the index and model handles shared, but isolate each mode's verifier settings.
+    evaluation = copy(pipeline)
+    evaluation.verifier = copy(pipeline.verifier)
+    evaluation.verifier.use_neural_nli = config.use_neural_nli
 
-    try:
-        for ex in examples:
-            res = pipeline.query(
-                ex.query,
-                top_k=top_k_eval,
-                mode=config.retrieval_mode,
-                enable_gate=config.enable_gate,
-                check_contradictions=config.check_contradictions,
-            )
-            latencies.append(res.latency_ms)
-            ranked_pmids = _unique_ranked_pmids(res)
-            cat_bucket = cat_stats.setdefault(ex.category, {"recall_at_5": [], "mrr_at_10": [], "abstained": []})
-            cat_bucket["abstained"].append(1.0 if res.abstained else 0.0)
+    for ex in examples:
+        res = evaluation.query(
+            ex.query,
+            top_k=top_k_eval,
+            mode=config.retrieval_mode,
+            enable_gate=config.enable_gate,
+            check_contradictions=config.check_contradictions,
+        )
+        latencies.append(res.latency_ms)
+        ranked_pmids = _unique_ranked_pmids(res)
+        cat_bucket = cat_stats.setdefault(ex.category, {"recall_at_5": [], "mrr_at_10": [], "abstained": []})
+        cat_bucket["abstained"].append(1.0 if res.abstained else 0.0)
 
-            if ex.answerable:
-                r5 = _recall_at_k(ranked_pmids, ex.gold_pmids, k=5)
-                m10 = _mrr_at_k(ranked_pmids, ex.gold_pmids, k=10)
-                n10 = _ndcg_at_k(ranked_pmids, ex.gold_pmids, k=10)
-                recalls.append(r5)
-                mrrs.append(m10)
-                ndcgs.append(n10)
-                cat_bucket["recall_at_5"].append(r5)
-                cat_bucket["mrr_at_10"].append(m10)
+        if ex.answerable:
+            r5 = _recall_at_k(ranked_pmids, ex.gold_pmids, k=5)
+            m10 = _mrr_at_k(ranked_pmids, ex.gold_pmids, k=10)
+            n10 = _ndcg_at_k(ranked_pmids, ex.gold_pmids, k=10)
+            recalls.append(r5)
+            mrrs.append(m10)
+            ndcgs.append(n10)
+            cat_bucket["recall_at_5"].append(r5)
+            cat_bucket["mrr_at_10"].append(m10)
 
-                if ex.category == "clinical_contradiction":
-                    contradiction_queries += 1
-                    if res.status == "CONFLICTING_EVIDENCE" or len(res.contradictions) > 0:
-                        contradictions_detected += 1
+            if ex.category == "clinical_contradiction":
+                contradiction_queries += 1
+                if res.status == "CONFLICTING_EVIDENCE" or len(res.contradictions) > 0:
+                    contradictions_detected += 1
 
-                if res.abstained:
-                    fp += 1
-                else:
-                    gold_set = set(ex.gold_pmids)
-                    for cv in res.verification.claim_verdicts:
-                        total_emitted_claims += 1
-                        cited_pmids = {cid.replace("PMID:", "").split("#", 1)[0] for cid in cv.citation_ids}
-                        if cv.supported and (cited_pmids & gold_set):
-                            valid_relevant_claims += 1
+            if res.abstained:
+                fp += 1
             else:
-                if res.abstained:
-                    tp += 1
-                else:
-                    fn += 1
-                    n_claims = max(1, len(res.verification.claim_verdicts))
-                    total_emitted_claims += n_claims
-    finally:
-        pipeline.verifier.use_neural_nli = prev_nli_flag
+                gold_set = set(ex.gold_pmids)
+                for cv in res.verification.claim_verdicts:
+                    total_emitted_claims += 1
+                    cited_pmids = {cid.replace("PMID:", "").split("#", 1)[0] for cid in cv.citation_ids}
+                    if cv.supported and (cited_pmids & gold_set):
+                        valid_relevant_claims += 1
+        else:
+            if res.abstained:
+                tp += 1
+            else:
+                fn += 1
+                n_claims = max(1, len(res.verification.claim_verdicts))
+                total_emitted_claims += n_claims
 
     abs_prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
     abs_rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0

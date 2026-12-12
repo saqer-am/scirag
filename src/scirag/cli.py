@@ -10,13 +10,14 @@ from typing import Sequence
 
 from scirag.eval_harness import run_ablation_suite
 from scirag.ingest import ingest_corpus
+from scirag.paths import CORPUS_PATH, resolve_resource_root
 from scirag.pipeline import SciRAGPipeline
 
 
 def _default_data_paths() -> tuple[Path, Path]:
-    root = Path(__file__).resolve().parents[2]
+    root = resolve_resource_root()
     return (
-        root / "data" / "pubmed_real_corpus.jsonl.gz",
+        root / CORPUS_PATH,
         root / "data" / "benchmark_qa_100.jsonl",
     )
 
@@ -36,13 +37,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_ask.add_argument("--corpus", nargs="+", default=None, help="Corpus path(s). Defaults to 512-article real PubMed corpus.")
     p_ask.add_argument("--mode", choices=["dense", "bm25", "hybrid", "hybrid_rerank"], default="hybrid_rerank")
     p_ask.add_argument("--top-k", type=int, default=5)
-    p_ask.add_argument("--no-gate", action="store_true", help="Disable conformal abstention gate.")
+    p_ask.add_argument("--no-gate", action="store_true", help="Disable the threshold-based abstention gate.")
     p_ask.add_argument("--json", action="store_true", dest="as_json", help="Print full JSON response.")
 
     p_bench = sub.add_parser("benchmark", help="Run 5-mode ablation suite on the 100-query real PubMed benchmark.")
     p_bench.add_argument("--corpus", nargs="+", default=None, help="Corpus path(s).")
     p_bench.add_argument("--qa", default=None, help="Benchmark QA JSONL path.")
-    p_bench.add_argument("--out-dir", default="benchmarks", help="Output directory for JSON and SVG.")
+    p_bench.add_argument("--out-dir", default=resolve_resource_root() / "benchmarks", help="Output directory for JSON and SVG.")
 
     return parser
 

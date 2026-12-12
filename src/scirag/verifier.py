@@ -1,4 +1,4 @@
-"""Sentence-level DeBERTa-v3 NLI claim verifier, contradiction detector, and conformal abstention gate."""
+"""Sentence-level NLI claim verification, contradiction detection and threshold-based abstention."""
 
 from __future__ import annotations
 
@@ -257,7 +257,7 @@ def _select_premise_window(cited_text: str, hypothesis: str, max_sents: int = 1)
 
 
 class CitationVerifier:
-    """Audits atomic claims via DeBERTa-v3 NLI, entity/numeric grounding, contradiction detection, and conformal abstention."""
+    """Audit atomic claims using NLI, entity and numeric grounding, and evidence thresholds."""
 
     def __init__(
         self,
@@ -282,12 +282,17 @@ class CitationVerifier:
             self._nli_scorer = get_deberta_nli_scorer()
         return self._nli_scorer
 
+    @property
+    def nli_backend(self) -> str:
+        """Report the scorer selected by this verifier, including explicit offline mode."""
+        return "deberta-v3-small" if self._get_nli_scorer() is not None else "biomedical-nli-fallback"
+
     def _check_abstention_gate(
         self,
         query: str,
         passages: Sequence[RetrievedPassage],
     ) -> tuple[bool, str | None, float]:
-        """Evaluate Mondrian/thresholded conformal abstention criteria over retrieved passages."""
+        """Check evidence coverage and the top reranked passage against configured thresholds."""
         if not passages:
             return True, "No candidate passages were retrieved from the corpus.", 0.0
 
@@ -319,12 +324,12 @@ class CitationVerifier:
                 top_conf,
             )
 
-        # 2) Named drug-suffix / specific disease anchor check against top-8 evidence
-        top8_ev = combined_ev.lower()
+        # 2) Check named drugs and disease anchors in the retrieved evidence.
+        evidence_lower = combined_ev.lower()
         for rx in (_DRUG_OR_ENTITY_SUFFIX_RE, _DISEASE_ANCHOR_RE):
             for m in rx.finditer(query):
                 term = m.group(0).lower()
-                if term not in top8_ev:
+                if term not in evidence_lower:
                     return (
                         True,
                         f"Query references out-of-corpus therapeutic/disease entity '{m.group(0)}'.",
@@ -334,14 +339,14 @@ class CitationVerifier:
         # 3) Explicit ungrounded/unpublished regulatory premise trap check
         q_lower = query.lower()
         for premise_kw in ("unpublished", "secret phase", "internal dossier", "fda approval date"):
-            if premise_kw in q_lower and premise_kw not in combined_ev.lower():
+            if premise_kw in q_lower and premise_kw not in evidence_lower:
                 return (
                     True,
                     f"Corpus lacks evidence for requested clinical/regulatory premise '{premise_kw}'.",
                     top_conf,
                 )
 
-        # 4) Salient content-word coverage across top-5 passages (relaxed when neural dense similarity is strong)
+        # 4) Salient content-word coverage (relaxed when dense similarity is strong)
         q_tokens = tokenize_biomedical(query, include_subtokens=False, remove_stopwords=True)
         salient_q = [t for t in q_tokens if t not in _QUERY_SCAFFOLD_WORDS and len(t) >= 3]
         dense_sim = float(top.channel_scores.get("dense", 0.0))
@@ -360,7 +365,7 @@ class CitationVerifier:
                     top_conf,
                 )
 
-        # 4) Top passage conformal confidence floor
+        # 5) Apply the score floor only to reranked passages.
         if top_conf < self.min_top_confidence and "rerank" in top.channel_scores:
             return (
                 True,

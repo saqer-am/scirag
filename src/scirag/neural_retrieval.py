@@ -19,6 +19,7 @@ from sklearn.feature_extraction.text import HashingVectorizer, TfidfTransformer
 from sklearn.linear_model import Ridge
 from sklearn.preprocessing import normalize
 
+from scirag.paths import resolve_data_dir
 from scirag.schemas import DocumentChunk
 from scirag.tokenizer import tokenize_biomedical
 
@@ -26,8 +27,6 @@ logger = logging.getLogger(__name__)
 
 PUBMEDBERT_MODEL_ID = "NeuML/pubmedbert-base-embeddings"
 MINILM_RERANKER_ID = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-
-_DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 # Module-level singletons to avoid reloading weights across queries/tests.
 _EMBEDDER_SINGLETON: "PubMedBERTEmbedder | None" = None
@@ -303,12 +302,12 @@ class RidgeSemanticBridge:
 def save_sharded_embeddings(
     chunk_ids: Sequence[str],
     embeddings: np.ndarray,
-    data_dir: str | Path = _DATA_DIR,
+    data_dir: str | Path | None = None,
     *,
     num_shards: int = 2,
 ) -> list[Path]:
     """Persist L2-normalized FP16 embeddings in compact shards (< 1.6 MiB each)."""
-    out_dir = Path(data_dir)
+    out_dir = resolve_data_dir(data_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     n = len(chunk_ids)
     shard_size = math.ceil(n / num_shards)
@@ -328,9 +327,9 @@ def save_sharded_embeddings(
     return paths
 
 
-def load_precomputed_embeddings(data_dir: str | Path = _DATA_DIR) -> tuple[dict[str, np.ndarray], RidgeSemanticBridge | None]:
+def load_precomputed_embeddings(data_dir: str | Path | None = None) -> tuple[dict[str, np.ndarray], RidgeSemanticBridge | None]:
     """Load precomputed PubMedBERT FP16 shards and optional Ridge semantic query projector."""
-    d_dir = Path(data_dir)
+    d_dir = resolve_data_dir(data_dir)
     shard_paths = sorted(d_dir.glob("pubmedbert_emb_part*.npz"))
     emb_map: dict[str, np.ndarray] = {}
     for spath in shard_paths:
@@ -439,7 +438,7 @@ def compute_colbert_maxsim(
 
 def build_and_save_pubmedbert_artifacts(
     chunks: Sequence[DocumentChunk],
-    data_dir: str | Path = _DATA_DIR,
+    data_dir: str | Path | None = None,
 ) -> dict[str, Any]:
     """Encode all chunks with PubMedBERT on GPU/CPU, save FP16 shards + Ridge CPU bridge."""
     embedder = get_pubmedbert_embedder()
@@ -452,7 +451,7 @@ def build_and_save_pubmedbert_artifacts(
 
     shard_paths = save_sharded_embeddings(chunk_ids, embeddings, data_dir=data_dir, num_shards=2)
     bridge = RidgeSemanticBridge().fit(texts, embeddings)
-    bridge_path = bridge.save(Path(data_dir) / "pubmedbert_ridge_proj.npz")
+    bridge_path = bridge.save(resolve_data_dir(data_dir) / "pubmedbert_ridge_proj.npz")
 
     return {
         "chunks": len(chunks),

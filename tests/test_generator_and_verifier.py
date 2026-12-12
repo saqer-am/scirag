@@ -1,4 +1,4 @@
-"""Tests for citation-constrained synthesis, DeBERTa/NLI claim verification, contradiction detection, and conformal gate."""
+"""Test citation-constrained synthesis, NLI verification, contradictions and abstention thresholds."""
 
 from __future__ import annotations
 

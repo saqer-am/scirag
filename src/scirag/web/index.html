@@ -188,6 +188,8 @@
     .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 11px; padding: 19px 20px 15px; }
     .head-title > .icon { width: 19px; height: 19px; color: var(--accent); }
     .index-status { font: 10px var(--mono); color: var(--faint); white-space: nowrap; }
+    .backend-pill { max-width: 100%; padding: 5px 10px; border: 1px solid var(--line); border-radius: 16px; color: var(--muted); background: var(--well); font: 550 11px/1.4 var(--sans); white-space: normal; }
+    .backend-pill[data-online="true"] { background: var(--wash); color: var(--accent); border-color: var(--soft-edge); }
     .index-status[data-online="true"]::before { content: ""; display: inline-block; width: 6px; height: 6px; background: var(--ok); border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
     .views { display: flex; padding: 0 20px 14px; border-bottom: 1px solid var(--line); }
     .views .segment { flex-wrap: wrap; border-radius: 9px; }
@@ -522,7 +524,7 @@
       </div>
       <div class="workspace">
         <section class="glass" aria-labelledby="reviewHeading">
-          <div class="card-head"><div class="head-title"><svg class="icon" aria-hidden="true"><use href="#i-verify"></use></svg><h2 id="reviewHeading">Evidence review</h2></div><span class="index-status" id="indexStatus"></span><a class="jump-dossier link-btn" href="#paperInspector">Paper dossier ↓</a></div>
+          <div class="card-head"><div class="head-title"><svg class="icon" aria-hidden="true"><use href="#i-verify"></use></svg><h2 id="reviewHeading">Evidence review</h2></div><span class="index-status backend-pill" id="indexStatus" role="status">Checking local index…</span><a class="jump-dossier link-btn" href="#paperInspector">Paper dossier ↓</a></div>
           <div class="views">
             <div class="segment" role="tablist" aria-label="Evidence views" focusgroup="tablist nomemory">
               <button role="tab" id="view-claims" aria-controls="claimsPanel" aria-selected="true" tabindex="0" focusgroupstart>Verified Claims <span class="counter" id="claimsCount">0</span></button>
@@ -772,16 +774,29 @@
     syncProvider();
 
     function backendRows(info) {
-      return `<dt>Dense backend</dt><dd>${esc(info.dense_backend)}</dd><dt>NLI backend</dt><dd>${esc(info.nli_backend)}</dd>`;
+      return `<dt>Dense backend</dt><dd>${esc(info.dense_backend)}</dd><dt>Reranker</dt><dd>${esc(info.rerank_backend)}</dd><dt>NLI backend</dt><dd>${esc(info.nli_backend)}</dd>`;
+    }
+    function showBackends(info) {
+      const labels = {
+        pubmedbert: 'PubMedBERT', pubmedbert_ridge: 'PubMedBERT + Ridge', lsa: 'LSA', custom_embedder: 'Custom embeddings',
+        'lexical-maxsim': 'Lexical MaxSim', 'pubmedbert-maxsim': 'PubMedBERT MaxSim',
+        'minilm+lexical-maxsim': 'MiniLM + lexical MaxSim', 'minilm+pubmedbert-maxsim': 'MiniLM + PubMedBERT MaxSim',
+        'deberta-v3-small': 'DeBERTa-v3 NLI', 'biomedical-nli-fallback': 'Heuristic NLI',
+      };
+      const ids = [info.dense_backend, info.rerank_backend, info.nli_backend];
+      const pill = $('indexStatus');
+      pill.dataset.online = String(info.corpus_loaded);
+      pill.textContent = info.corpus_loaded ? ['Local', ...ids.map(id => labels[id] || id)].join(' · ') : 'Local index empty';
+      pill.title = info.corpus_loaded ? ids.join(' · ') : 'Ingest documents to enable local retrieval.';
     }
     async function loadHealth() {
       try {
         state.health = await api('/healthz');
         $('healthDetails').innerHTML = `<dt>API ${esc(state.health.version)}</dt><dd>${esc(state.health.status)}</dd>${backendRows(state.health)}`;
-        $('indexStatus').textContent = 'Local index online';
-        $('indexStatus').dataset.online = String(state.health.status === 'ok');
+        showBackends(state.health);
       } catch (error) {
         $('indexStatus').textContent = 'Health unavailable';
+        $('indexStatus').removeAttribute('title');
         $('indexStatus').dataset.online = 'false';
         $('healthDetails').innerHTML = `<dt>Health check</dt><dd>${esc(error.message)}</dd>`;
       }
@@ -797,6 +812,7 @@
         $('domainStats').textContent = `${fmt(stats.documents)} documents · ${fmt(stats.chunks)} chunks` +
           (stats.year_min == null ? '' : ` · ${stats.year_min}–${stats.year_max}`);
         $('corpusBackends').innerHTML = backendRows(stats);
+        showBackends(stats);
         renderDomainChart();
         renderPool();
       } catch (error) {
@@ -1088,7 +1104,7 @@
       $('auditResult').textContent = 'Checking claim…';
       $('auditBtn').disabled = true;
       try {
-        const audit = await api('/v1/verify-claim', {claim, pmid: cleanId($('targetPmid').value) || null, query: state.result?.grounded_answer.query || null});
+        const audit = await api('/v1/verify-claim', {claim, pmid: cleanId($('targetPmid').value) || null});
         if (version !== state.auditVersion) return;
         const tone = audit.label === 'SUPPORTED' ? 'ok' : audit.label === 'CONTRADICTED' ? 'bad' : 'warn';
         const probabilities = [['Entailment', audit.nli_entailment], ['Contradiction', audit.nli_contradiction], ['Neutral', audit.nli_neutral]];
